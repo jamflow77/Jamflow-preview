@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -42,6 +41,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 #player{width:100%;margin-top:12px}.status{font-size:14px;color:var(--green);margin:10px 0}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .small{font-size:12px;color:var(--muted)}.divider{height:1px;background:var(--line);margin:18px 0}
+.notice{background:#24372a;border:1px solid var(--line);border-radius:11px;padding:13px;margin:12px 0;font-size:14px}
 </style>
 </head>
 <body>
@@ -154,6 +154,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
  <div class="field">
   <label for="audioFiles">Choose audio files</label>
   <input id="audioFiles" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aiff,.shn,.ape" multiple>
+  <p class="small">On iPhone, choose the downloaded tracks in Files. You can select multiple files if the Files picker offers the Select option.</p>
  </div>
  <p id="audioStatus" class="status">Ready to import.</p>
 </section>
@@ -162,7 +163,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
  <button id="backHome">← Music Library</button>
  <div class="eyebrow" style="margin-top:15px">Discover live music</div>
  <h2>Concert Finder</h2>
- <p class="intro">Search the Internet Archive's Grateful Dead concert collection.</p>
+ <p class="intro">Search live recordings listed by the Internet Archive.</p>
+ <div class="field">
+  <label for="finderArtist">Artist collection</label>
+  <select id="finderArtist">
+   <option value="dead">Grateful Dead</option>
+   <option value="phish">Phish</option>
+   <option value="both">Both bands</option>
+  </select>
+ </div>
  <div class="field">
   <label for="finderSearch">Search by date, year, venue or keywords</label>
   <input id="finderSearch" placeholder="Example: Cornell, 1977, Barton Hall">
@@ -174,7 +183,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
  <button class="primary" id="searchArchive" style="width:100%">Search Concert Collection</button>
  <p id="finderStatus" class="status">Ready to search.</p>
  <div id="finderResults"></div>
- <p class="small">Source: Internet Archive. Download links lead directly to files the Archive lists publicly. Availability and download permissions are controlled by the Archive.</p>
+ <p class="small">Source: Internet Archive. Search results and downloadable files depend on what the Archive makes publicly available.</p>
 </section>
 
 <section id="finderDetail" class="panel hidden">
@@ -184,14 +193,17 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
  <p id="finderMeta" class="intro"></p>
  <div id="finderDescription" class="intro"></div>
  <p id="finderAccess" class="status"></p>
- <div class="buttons">
-  <button class="primary" id="useArchiveConcert">Use This Concert — Prepare Import</button>
+ <div class="notice">
+  <strong>Downloading a whole concert on iPhone</strong>
+  <p>Use the Archive download page below. If it offers a ZIP for the MP3 format, download that ZIP, open it in the Files app, and extract it. Then return to JamFlow and select the audio tracks in the Import a concert section.</p>
  </div>
- <h3>Audio files listed by the Archive</h3>
+ <div class="buttons">
+  <a id="archiveDownloadPage" class="link-button primary" target="_blank" rel="noopener">Open Archive Download Options ↗</a>
+  <button id="useArchiveConcert">Use This Concert — Prepare Import</button>
+ </div>
+ <h3>Individual audio files</h3>
  <div id="finderTracks"></div>
- <p class="intro">Download the files you want, then select them in the Import a concert section. Your imported files will be saved in this browser.</p>
- <button id="downloadAll" class="primary" style="width:100%">Open All Available Downloads</button>
- <p class="small">Your browser may limit multiple automatic downloads. If that happens, use the individual download links above.</p>
+ <p class="small">Tap an individual Download link if you only want that track. The Archive controls access and availability.</p>
 </section>
 
 <section id="concertBrowse" class="panel hidden">
@@ -233,6 +245,7 @@ const player=$("player");
 let db=null,files=[],urls=[],current=-1;
 let setlist=[],setPosition=0,playingConcert=false;
 let activeConcertKey=null,selectedArchive=null,selectedArchiveFiles=[];
+let lastSearchResults=[];
 
 function showPage(page){
  const build=page==="build";
@@ -265,7 +278,7 @@ $("backHome").onclick=showLibraryHome;
 
 function openLibrary(){
  return new Promise((resolve,reject)=>{
-  // Keep the existing database name, version, object store and key format.
+  // IMPORTANT: keep the existing database, version, object store and key format.
   const req=indexedDB.open("JamFlowMusicLibrary",1);
   req.onupgradeneeded=()=>{
    if(!req.result.objectStoreNames.contains("tracks"))
@@ -336,7 +349,7 @@ function concerts(){
  return [...map.values()].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
 }
 function refreshUrls(){
- urls.forEach(u=>URL.revokeObjectURL(u));
+ urls.forEach(u=>{if(u)URL.revokeObjectURL(u);});
  urls=files.map(r=>r.blob instanceof Blob?URL.createObjectURL(r.blob):null);
 }
 async function refresh(){
@@ -463,10 +476,13 @@ function previous(){
  if(playingConcert)playSetPosition(Math.max(0,setPosition-1));
  else if(current>0)playTrack(current-1);
 }
-$("nextTrack").onclick=next;$("previousTrack").onclick=previous;player.onended=next;
+$("nextTrack").onclick=next;
+$("previousTrack").onclick=previous;
+player.onended=next;
 
 $("audioFiles").onchange=async()=>{
- const incoming=[...$("audioFiles").files];$("audioFiles").value="";
+ const incoming=[...$("audioFiles").files];
+ $("audioFiles").value="";
  if(!incoming.length)return;
  const name=$("concertName").value.trim();
  if(!name){$("audioStatus").textContent="Enter a concert name first.";return;}
@@ -489,17 +505,21 @@ $("audioFiles").onchange=async()=>{
 };
 
 // INTERNET ARCHIVE CONCERT FINDER
-for(let y=1965;y<=1995;y++){
+for(let y=1965;y<=2026;y++){
  const opt=document.createElement("option");opt.value=y;opt.textContent=y;$("finderYear").append(opt);
 }
-let lastSearchResults=[];
 function cleanSearchWords(value){
- // Keep ordinary search words only; remove Lucene query operators and punctuation.
  return value.replace(/[^a-zA-Z0-9 '-]/g," ").split(/\s+/).filter(Boolean).slice(0,8);
+}
+function archiveCollectionQuery(){
+ const band=$("finderArtist").value;
+ if(band==="dead")return "collection:GratefulDead";
+ if(band==="phish")return "collection:Phish";
+ return "(collection:GratefulDead OR collection:Phish)";
 }
 async function archiveSearch(){
  const term=$("finderSearch").value.trim(),year=$("finderYear").value;
- let query="collection:GratefulDead";
+ let query=archiveCollectionQuery();
  if(year)query+=" AND year:"+year;
  const words=cleanSearchWords(term);
  if(words.length){
@@ -562,7 +582,9 @@ async function loadArchiveItem(item){
   const data=await response.json();
   if(!data.metadata)throw Error("Concert metadata unavailable.");
   selectedArchive={...item,metadata:data.metadata};
-  selectedArchiveFiles=(data.files||[]).filter(f=>isAudio(f)&&!isRestricted(f)&&!String(f.name||"").startsWith("__"));
+  selectedArchiveFiles=(data.files||[])
+   .filter(f=>isAudio(f)&&!isRestricted(f)&&!String(f.name||"").startsWith("__"))
+   .sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));
   showFinderDetail();
  }catch(e){$("finderStatus").textContent=e.message;}
 }
@@ -572,11 +594,11 @@ function showFinderDetail(){
  $("finderTitle").textContent=m.title||selectedArchive.title||"Untitled concert";
  $("finderMeta").textContent=[m.date||selectedArchive.date,m.venue||selectedArchive.venue,m.coverage,selectedArchive.identifier].filter(Boolean).join(" · ");
  $("finderDescription").textContent=typeof m.description==="string"?m.description.slice(0,900):"";
+ $("archiveDownloadPage").href="https://archive.org/details/"+encodeURIComponent(selectedArchive.identifier);
  const host=$("finderTracks");host.innerHTML="";
- const available=selectedArchiveFiles.length>0;
- $("finderAccess").textContent=available
-  ?selectedArchiveFiles.length+" publicly listed audio files found. The Archive controls whether each file can actually be downloaded."
-  :"No publicly listed downloadable audio files found. This recording may be stream-only.";
+ $("finderAccess").textContent=selectedArchiveFiles.length
+  ?selectedArchiveFiles.length+" publicly listed audio files found. Individual download availability is controlled by the Archive."
+  :"No publicly listed audio files found. This recording may be stream-only or have restricted access.";
  selectedArchiveFiles.forEach((f,i)=>{
   const row=document.createElement("div");row.className="track-row";
   const name=document.createElement("span");name.textContent=(i+1)+". "+f.name+" · "+humanSize(f.size);
@@ -584,27 +606,17 @@ function showFinderDetail(){
   link.href=archiveFileUrl(f);link.target="_blank";link.rel="noopener";
   row.append(name,link);host.append(row);
  });
- $("downloadAll").disabled=!available;
- $("downloadAll").textContent=available?"Open All Available Downloads ("+selectedArchiveFiles.length+")":"No downloads listed";
 }
 function archiveFileUrl(f){
  return "https://archive.org/download/"+encodeURIComponent(selectedArchive.identifier)+"/"+
   String(f.name).split("/").map(encodeURIComponent).join("/");
 }
-$("downloadAll").onclick=()=>{
- // User click starts the batch. Safari may still require individual link taps.
- selectedArchiveFiles.forEach((f,i)=>{
-  setTimeout(()=>{
-   const a=document.createElement("a");a.href=archiveFileUrl(f);a.target="_blank";a.rel="noopener";
-   document.body.appendChild(a);a.click();a.remove();
-  },i*1400);
- });
-};
 $("useArchiveConcert").onclick=()=>{
  if(!selectedArchive)return;
  const m=selectedArchive.metadata;
  $("concertName").value=m.title||selectedArchive.title||"";
- $("concertArtist").value="Grateful Dead";
+ const collection=$("finderArtist").value;
+ $("concertArtist").value=collection==="phish"?"Phish":"Grateful Dead";
  const date=(m.date||selectedArchive.date||"").slice(0,10);
  $("concertDate").value=/^\d{4}-\d{2}-\d{2}$/.test(date)?date:"";
  $("concertVenue").value=m.venue||selectedArchive.venue||"";
