@@ -7,95 +7,51 @@
 <meta name="theme-color" content="#101713">
 <title>JamFlow — Live Music Journey</title>
 <style>
-:root{
- --bg:#101713;--panel:#1b2720;--line:#35473a;
- --text:#f5f5e9;--muted:#b7c4b7;
- --gold:#e6c477;--green:#b9e5ad
-}
+:root{--bg:#101713;--panel:#1b2720;--line:#35473a;--text:#f5f5e9;--muted:#b7c4b7;--gold:#e6c477;--green:#b9e5ad}
 *{box-sizing:border-box}
-body{
- margin:0;background:var(--bg);color:var(--text);
- font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
- line-height:1.5
-}
-header{
- padding:26px 20px;
- background:linear-gradient(145deg,#243c2b,#101713 78%);
- border-bottom:1px solid var(--line)
-}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5}
+header{padding:26px 20px;background:linear-gradient(145deg,#243c2b,#101713 78%);border-bottom:1px solid var(--line)}
 .logo{font-size:29px;font-weight:850;letter-spacing:-1px}
 .logo span{color:var(--gold)}
 header p,.intro,.meta,.small{color:var(--muted)}
 main{max-width:760px;margin:auto;padding:16px 16px 48px}
 h2{font-size:20px;margin:0 0 12px}
 h3{font-size:16px;margin:0}
-.panel{
- background:var(--panel);border:1px solid var(--line);
- border-radius:16px;padding:17px;margin-bottom:17px
-}
-.eyebrow{
- color:var(--gold);font-size:12px;font-weight:800;
- letter-spacing:1.4px;text-transform:uppercase
-}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px;margin-bottom:17px}
+.eyebrow{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase}
 .intro,.meta{font-size:14px}
 label{display:block;font-size:14px;font-weight:700;margin-bottom:7px}
-input,select{
- width:100%;padding:12px;border-radius:9px;
- border:1px solid var(--line);background:#111a14;
- color:var(--text);font-size:16px
-}
+input,select{width:100%;padding:12px;border-radius:9px;border:1px solid var(--line);background:#111a14;color:var(--text);font-size:16px}
 input[type=range]{padding:0;accent-color:var(--gold)}
 input[type=file]{padding:10px}
-button,.link{
- border:1px solid var(--line);border-radius:10px;
- padding:11px 14px;font-size:14px;font-weight:700;
- background:#26372a;color:var(--text);cursor:pointer;
- text-decoration:none;display:inline-block;text-align:center
-}
-button.primary,.link.primary{
- background:var(--gold);color:#172017;border-color:var(--gold)
-}
+button,.link{border:1px solid var(--line);border-radius:10px;padding:11px 14px;font-size:14px;font-weight:700;background:#26372a;color:var(--text);cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+button.primary,.link.primary{background:var(--gold);color:#172017;border-color:var(--gold)}
 button:disabled{opacity:.45;cursor:not-allowed}
-button:focus-visible,input:focus-visible,select:focus-visible{
- outline:2px solid var(--green);outline-offset:3px
-}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 .nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:17px}
 .nav button{padding:13px 5px;background:#17231b;color:var(--muted)}
 .nav button.active{background:var(--gold);color:#172017}
 .buttons{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
 .field{margin-bottom:15px}
 .hidden{display:none!important}
-.card{
- border:1px solid var(--line);border-radius:13px;
- padding:14px;margin:11px 0;background:#17231b
-}
+.card{border:1px solid var(--line);border-radius:13px;padding:14px;margin:11px 0;background:#17231b}
 .card h3{margin-bottom:5px}
 .card .meta{margin:4px 0 12px}
 .card-actions{display:flex;flex-wrap:wrap;gap:8px}
 .card-actions button{flex:1}
-.track-row{
- display:flex;gap:10px;align-items:center;
- padding:11px 0;border-bottom:1px solid var(--line)
-}
+.track-row{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
 .track-row span{flex:1;overflow-wrap:anywhere;font-size:14px}
 .track-row button,.track-row a{padding:8px;flex-shrink:0}
-.summary{
- background:#24372a;padding:13px;border-radius:11px;
- color:var(--green);margin:12px 0
-}
+.summary{background:#24372a;padding:13px;border-radius:11px;color:var(--green);margin:12px 0}
 #player{width:100%;margin-top:12px}
 .status{font-size:14px;color:var(--green);margin:10px 0}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .small{font-size:12px}
 .divider{height:1px;background:var(--line);margin:18px 0}
-.notice{
- background:#24372a;border:1px solid var(--line);
- border-radius:11px;padding:13px;margin:12px 0;font-size:14px
-}
+.notice{background:#24372a;border:1px solid var(--line);border-radius:11px;padding:13px;margin:12px 0;font-size:14px}
 </style>
 </head>
 <body>
-
 <header>
  <div class="logo">jam<span>flow</span> ♪</div>
  <p>Your next live-music journey starts here.</p>
@@ -111,16 +67,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <section class="panel">
  <div class="eyebrow">Universal live music discovery</div>
  <h2>Build My Jam</h2>
- <p class="intro">
- Search the internet for live performances by any artist.
- JamFlow selects recordings and plays them directly online.
- </p>
+ <p class="intro">Search online for live performances by your favorite artists. JamFlow selects recordings and plays them directly from their source.</p>
 
  <div class="field">
   <label for="artists">Bands and artists</label>
-  <input id="artists" value="Grateful Dead, Phish"
-   placeholder="Example: Grateful Dead, Phish, Goose">
-  <p class="small">Separate multiple artists with commas.</p>
+  <input id="artists" value="Grateful Dead, Phish" placeholder="Example: Grateful Dead, Phish, Goose">
+  <p class="small">Separate multiple artists with commas. JamFlow can mix artists in one concert.</p>
  </div>
 
  <div class="field">
@@ -153,13 +105,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
  <div class="field">
   <label for="intensity">Intensity: <span id="intensityValue">7</span>/10</label>
   <input id="intensity" type="range" min="1" max="10" value="7">
+  <p class="small">Intensity is estimated from track titles, not measured audio analysis.</p>
  </div>
 
  <div class="field">
   <label for="repeat">Repeat preference</label>
   <select id="repeat">
-   <option value="no">No repeated recordings</option>
-   <option value="yes">Allow repeats if needed</option>
+   <option value="no">Avoid repeating song titles</option>
+   <option value="yes">Allow repeats from different performances</option>
   </select>
  </div>
 
@@ -178,10 +131,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
   <button class="primary" id="playJam">Play Concert ▶</button>
   <button id="more">Build Another ↻</button>
  </div>
- <p class="small">
- Tracks stream from their original online source.
- Actual transitions depend on the recordings and network connection.
- </p>
+ <p class="small">Tracks stream from their online source. Transitions depend on the recordings and your network connection.</p>
 </section>
 
 <section id="onlineResults" class="panel hidden">
@@ -195,34 +145,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <section class="panel">
  <div class="eyebrow">Your existing collection</div>
  <h2>Saved Music Library</h2>
- <p class="intro">
- Your previously saved recordings remain in this browser.
- Online streaming does not require this library.
- </p>
+ <p class="intro">Your previously saved recordings remain in this browser. Online streaming does not require this library.</p>
  <p id="libraryStatus" class="status">Loading saved recordings...</p>
  <div id="savedList"></div>
  <div class="divider"></div>
  <h3>Import recordings you already own</h3>
- <div class="field">
-  <label for="concertName">Concert name</label>
-  <input id="concertName" placeholder="Example: Cornell University">
- </div>
- <div class="field">
-  <label for="concertArtist">Artist</label>
-  <input id="concertArtist" placeholder="Any artist">
- </div>
- <div class="field">
-  <label for="concertDate">Performance date</label>
-  <input id="concertDate" type="date">
- </div>
- <div class="field">
-  <label for="concertVenue">Venue</label>
-  <input id="concertVenue" placeholder="Optional">
- </div>
- <div class="field">
-  <label for="audioFiles">Choose audio files</label>
-  <input id="audioFiles" type="file" accept="audio/*" multiple>
- </div>
+ <div class="field"><label for="concertName">Concert name</label><input id="concertName" placeholder="Example: Cornell University"></div>
+ <div class="field"><label for="concertArtist">Artist</label><input id="concertArtist" placeholder="Any artist"></div>
+ <div class="field"><label for="concertDate">Performance date</label><input id="concertDate" type="date"></div>
+ <div class="field"><label for="concertVenue">Venue</label><input id="concertVenue" placeholder="Optional"></div>
+ <div class="field"><label for="audioFiles">Choose audio files</label><input id="audioFiles" type="file" accept="audio/*" multiple></div>
  <p id="audioStatus" class="status">Ready to import.</p>
 </section>
 </div>
@@ -238,10 +170,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
  <p id="playbackStatus" class="intro">Your music is ready.</p>
 </section>
 
-<footer>
- JamFlow · Built for the love of live music<br>
- Online discovery · Direct streaming
-</footer>
+<footer>JamFlow · Built for the love of live music<br>Online discovery · Direct streaming</footer>
 </main>
 
 <script>
@@ -263,10 +192,10 @@ function status(message) {
 
 function showPage(page) {
  const build = page === "build";
- $("buildPage").classList.toggle("hidden", !build);
- $("libraryPage").classList.toggle("hidden", build);
- $("navBuild").classList.toggle("active", build);
- $("navLibrary").classList.toggle("active", !build);
+ $("buildPage").classList.toggle("hidden",!build);
+ $("libraryPage").classList.toggle("hidden",build);
+ $("navBuild").classList.toggle("active",build);
+ $("navLibrary").classList.toggle("active",!build);
  window.scrollTo({top:0,behavior:"smooth"});
 }
 
@@ -276,23 +205,16 @@ $("navLibrary").onclick = () => showPage("library");
 $("duration").oninput = () => {
  $("durationValue").textContent = $("duration").value + " min";
 };
-
 $("intensity").oninput = () => {
  $("intensityValue").textContent = $("intensity").value;
 };
-
-// --------------------------------------------------
-// INTERNET ARCHIVE UNIVERSAL ARTIST SEARCH
-// --------------------------------------------------
 
 function cleanArtist(value) {
  return value.replace(/[^\w\s&'.!-]/g," ").trim().slice(0,100);
 }
 
 function artistList() {
- return [...new Set(
-  $("artists").value.split(",").map(cleanArtist).filter(Boolean)
- )].slice(0,5);
+ return [...new Set($("artists").value.split(",").map(cleanArtist).filter(Boolean))].slice(0,5);
 }
 
 function escapeQuery(value) {
@@ -311,28 +233,21 @@ async function getJSON(url) {
  }
 }
 
+// Internet Archive Live Music Archive search.
+// Its Live Music Archive media type is "etree", not collection:etree.
 async function searchArtist(artist) {
  const safe = escapeQuery(artist);
- const query =
-  'collection:etree AND mediatype:audio AND ' +
-  '(creator:"' + safe + '" OR title:"' + safe + '")';
+ const query = 'mediatype:etree AND (creator:"' + safe + '" OR title:"' + safe + '")';
 
  const params = new URLSearchParams();
  params.set("q",query);
- [
-  "identifier","title","date","year","venue",
-  "downloads","creator"
- ].forEach(field => params.append("fl[]",field));
-
- params.set("rows","30");
+ ["identifier","title","date","year","venue","downloads","creator"].forEach(field => params.append("fl[]",field));
+ params.set("rows","40");
  params.set("page","1");
  params.set("output","json");
  params.append("sort[]","downloads desc");
 
- const data = await getJSON(
-  "https://archive.org/advancedsearch.php?" + params.toString()
- );
-
+ const data = await getJSON("https://archive.org/advancedsearch.php?" + params.toString());
  return (data.response && data.response.docs) || [];
 }
 
@@ -358,19 +273,15 @@ function secondsOf(value) {
  if (value === undefined || value === null) return 0;
  const s = String(value).trim();
  if (!s) return 0;
-
  if (s.includes(":")) {
-  const parts = s.split(":").map(Number);
-  return parts.reduce((total,n) => total * 60 + n,0);
+  return s.split(":").map(Number).reduce((total,n)=>total*60+n,0);
  }
-
  const n = Number(s);
  return Number.isFinite(n) ? n : 0;
 }
 
 function titleOf(filename) {
- return String(filename || "")
-  .split("/").pop()
+ return String(filename || "").split("/").pop()
   .replace(/\.[^.]+$/,"")
   .replace(/_vbr/ig,"")
   .replace(/-vbr/ig,"")
@@ -380,41 +291,49 @@ function titleOf(filename) {
 }
 
 function trackMood(name) {
- if (/dark star|space|feedback|ambient/i.test(name)) return "spacey";
+ if (/dark star|space|feedback|ambient|2001/i.test(name)) return "spacey";
  if (/blues|soul|sugaree|deal/i.test(name)) return "bluesy";
- if (/fire|playin|playing|tweezer|carini|disease/i.test(name)) return "energetic";
- if (/eyes|bird song|divided sky|reba|terrapin|rider/i.test(name)) return "melodic";
- if (/other one|cryptical|melt|dark/i.test(name)) return "dark";
+ if (/fire|playin|playing|tweezer|carini|disease|cavern/i.test(name)) return "energetic";
+ if (/eyes|bird song|divided sky|reba|terrapin|rider|slave/i.test(name)) return "melodic";
+ if (/other one|cryptical|melt|dark|mike's/i.test(name)) return "dark";
  return "journey";
 }
 
+// This is a title-based estimate, not actual audio analysis.
+function energyScore(track) {
+ const name = track.title + " " + track.show;
+ let score = 5;
+ if (/fire|tweezer|carini|disease|cavern|melt|sugar magnolia|good times/i.test(name)) score += 3;
+ if (/dark star|space|feedback|drums|jam|other one|2001/i.test(name)) score += 2;
+ if (/ballad|brokedown|morning dew|ripple|attics|wading/i.test(name)) score -= 2;
+ if (/acoustic|slow|sleep/i.test(name)) score -= 1;
+ return Math.max(1,Math.min(10,score));
+}
+
 async function inspectShow(item,artist) {
- const data = await getJSON(
-  "https://archive.org/metadata/" +
-  encodeURIComponent(item.identifier)
- );
-
+ const data = await getJSON("https://archive.org/metadata/" + encodeURIComponent(item.identifier));
  const metadata = data.metadata || {};
- const files = (data.files || [])
-  .filter(isPlayableMP3)
-  .sort((a,b) =>
-   String(a.name).localeCompare(String(b.name),undefined,{numeric:true})
-  );
+ const files = (data.files || []).filter(isPlayableMP3)
+  .sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));
 
- return files.map(file => ({
-  type:"remote",
-  artist:String(metadata.creator || item.creator || artist),
-  show:metadata.title || item.title || item.identifier,
-  date:metadata.date || item.date || "",
-  venue:metadata.venue || item.venue || "",
-  identifier:item.identifier,
-  title:file.title || titleOf(file.name),
-  filename:file.name,
-  url:archiveURL(item.identifier,file.name),
-  seconds:secondsOf(file.length),
-  mood:trackMood(file.title || file.name),
-  source:"Internet Archive"
- }));
+ return files.map(file => {
+  const title = file.title || titleOf(file.name);
+  return {
+   type:"remote",
+   artist:String(metadata.creator || item.creator || artist),
+   show:metadata.title || item.title || item.identifier,
+   date:metadata.date || item.date || "",
+   venue:metadata.venue || item.venue || "",
+   identifier:item.identifier,
+   title,
+   filename:file.name,
+   url:archiveURL(item.identifier,file.name),
+   seconds:secondsOf(file.length),
+   mood:trackMood(title),
+   energy:energyScore({title,show:metadata.title || item.title || ""}),
+   source:"Internet Archive"
+  };
+ });
 }
 
 async function discoverOnline(artists) {
@@ -423,111 +342,72 @@ async function discoverOnline(artists) {
 
  for (const artist of artists) {
   status("Searching for " + artist + "...");
-
   try {
    const items = await searchArtist(artist);
-
    if (!items.length) {
-    errors.push(artist + ": no matching concerts");
+    errors.push(artist + ": no matching concerts found");
     continue;
    }
 
-   status("Checking playable recordings for " + artist + "...");
+   status("Checking recordings for " + artist + "...");
+   const inspected = await Promise.allSettled(items.slice(0,12).map(item=>inspectShow(item,artist)));
 
-   const candidates = items.slice(0,8);
-
-   const inspected = await Promise.allSettled(
-    candidates.map(item => inspectShow(item,artist))
-   );
-
-   inspected.forEach(result => {
-    if (result.status === "fulfilled") {
-     all.push(...result.value);
-    }
+   inspected.forEach(result=>{
+    if (result.status === "fulfilled") all.push(...result.value);
+    else errors.push(artist + ": a concert could not be inspected");
    });
-
   } catch(e) {
    errors.push(artist + ": " + e.message);
   }
  }
 
- // Remove duplicate source files.
+ // Avoid duplicate copies of the same recording.
  const unique = new Map();
+ all.forEach(track=>unique.set(track.identifier + "/" + track.filename,track));
 
- all.forEach(track => {
-  unique.set(track.identifier + "/" + track.filename,track);
- });
-
- return {
-  tracks:[...unique.values()],
-  errors
- };
+ return {tracks:[...unique.values()],errors};
 }
-
-// --------------------------------------------------
-// CONCERT DISCOVERY RESULTS
-// --------------------------------------------------
 
 function renderOnlineShows(tracks) {
  const host = $("onlineConcertList");
  host.innerHTML = "";
-
  const shows = new Map();
 
- tracks.forEach(track => {
+ tracks.forEach(track=>{
   if (!shows.has(track.identifier)) {
    shows.set(track.identifier,{
-    artist:track.artist,
-    show:track.show,
-    date:track.date,
-    venue:track.venue,
-    identifier:track.identifier,
-    count:0
+    artist:track.artist,show:track.show,date:track.date,
+    venue:track.venue,identifier:track.identifier,count:0
    });
   }
   shows.get(track.identifier).count++;
  });
 
- [...shows.values()].forEach(show => {
+ [...shows.values()].forEach(show=>{
   const card = document.createElement("article");
   card.className = "card";
-
   const h = document.createElement("h3");
   h.textContent = show.show;
-
   const p = document.createElement("p");
   p.className = "meta";
-  p.textContent = [
-   show.artist,show.date,show.venue,
-   show.count + " playable MP3 files"
-  ].filter(Boolean).join(" · ");
-
+  p.textContent = [show.artist,show.date,show.venue,show.count + " playable MP3 files"].filter(Boolean).join(" · ");
   const link = document.createElement("a");
   link.className = "link";
   link.textContent = "Open Archive Page ↗";
-  link.href = "https://archive.org/details/" +
-   encodeURIComponent(show.identifier);
+  link.href = "https://archive.org/details/" + encodeURIComponent(show.identifier);
   link.target = "_blank";
   link.rel = "noopener";
-
   card.append(h,p,link);
   host.append(card);
  });
 
  $("onlineResults").classList.remove("hidden");
-
- if (!host.children.length) {
-  host.textContent = "No playable MP3 recordings found.";
- }
+ if (!host.children.length) host.textContent = "No playable MP3 recordings found.";
 }
 
 async function searchOnly() {
  const artists = artistList();
-
- if (!artists.length) {
-  status("Enter at least one artist.");
-  return;
- }
+ if (!artists.length) return status("Enter at least one artist.");
 
  $("searchOnly").disabled = true;
  $("onlineResults").classList.add("hidden");
@@ -536,150 +416,129 @@ async function searchOnly() {
   const result = await discoverOnline(artists);
   onlineShows = result.tracks;
   renderOnlineShows(onlineShows);
-
   status(onlineShows.length + " playable tracks discovered.");
-
-  if (result.errors.length) {
-   $("builderStatus").textContent +=
-    " Some searches returned no results or errors.";
-  }
+  if (result.errors.length) status($("builderStatus").textContent + " Some searches had no results or errors.");
  } catch(e) {
   status("Search failed: " + e.message);
  } finally {
   $("searchOnly").disabled = false;
  }
 }
-
 $("searchOnly").onclick = searchOnly;
-
-// --------------------------------------------------
-// BUILD A JAM FROM ONLINE RECORDINGS
-// --------------------------------------------------
 
 function shuffle(array) {
  const a = [...array];
-
  for (let i=a.length-1;i>0;i--) {
   const j=Math.floor(Math.random()*(i+1));
   [a[i],a[j]]=[a[j],a[i]];
  }
-
  return a;
 }
 
 function chooseTracks(pool,settings) {
  let candidates = shuffle(pool);
 
+ // Jam-length preference.
  if (settings.jam === 1) {
-  const short = candidates.filter(t => !t.seconds || t.seconds < 600);
-  if (short.length) candidates = short;
+  const short = candidates.filter(t=>t.seconds && t.seconds<600);
+  if (short.length) candidates=short;
  }
-
  if (settings.jam === 3) {
-  const long = candidates.filter(t => !t.seconds || t.seconds >= 480);
-  if (long.length) candidates = long;
+  const long = candidates.filter(t=>t.seconds>=480);
+  if (long.length) candidates=long;
  }
 
+ // Musical direction uses title-based classifications.
  if (settings.mood !== "journey") {
-  const matching = candidates.filter(t => t.mood === settings.mood);
-  if (matching.length >= 3) candidates = matching;
+  const matching = candidates.filter(t=>t.mood===settings.mood);
+  if (matching.length>=3) candidates=matching;
  }
 
- const chosen = [];
- let total = 0;
- const target = settings.duration * 60;
- const maxTracks = 30;
+ // Intensity preference: favor recordings with title-based energy estimates.
+ candidates.sort((a,b)=>
+  Math.abs(a.energy-settings.intensity)-Math.abs(b.energy-settings.intensity)
+ );
+
+ const chosen=[];
+ const seenTitles=new Set();
+ let total=0;
+ const target=settings.duration*60;
+ const maxTracks=40;
 
  for (const track of candidates) {
-  if (chosen.length >= maxTracks) break;
+  if (chosen.length>=maxTracks) break;
 
-  if (chosen.some(t =>
-   t.identifier === track.identifier &&
-   t.filename === track.filename
-  )) continue;
+  const normalizedTitle=track.title.toLowerCase().replace(/[^a-z0-9]/g,"");
+
+  if (chosen.some(t=>t.identifier===track.identifier && t.filename===track.filename)) continue;
+
+  if (settings.repeat==="no" && normalizedTitle && seenTitles.has(normalizedTitle)) continue;
 
   chosen.push(track);
-  total += track.seconds || 480;
+  if (normalizedTitle) seenTitles.add(normalizedTitle);
+  total+=track.seconds || 480;
 
-  if (total >= target) break;
+  if (total>=target) break;
  }
 
  return chosen;
 }
 
 async function buildJam() {
- const artists = artistList();
+ const artists=artistList();
+ if (!artists.length) return status("Enter at least one artist.");
 
- if (!artists.length) {
-  status("Enter at least one artist.");
-  return;
- }
-
- $("build").disabled = true;
+ $("build").disabled=true;
  $("results").classList.add("hidden");
  $("onlineResults").classList.add("hidden");
 
- const settings = {
+ const settings={
   duration:Number($("duration").value),
   jam:Number($("jam").value),
   mood:$("mood").value,
-  intensity:Number($("intensity").value)
+  intensity:Number($("intensity").value),
+  repeat:$("repeat").value
  };
 
  try {
   status("Searching the internet for live concerts...");
-
-  const result = await discoverOnline(artists);
-  onlineShows = result.tracks;
+  const result=await discoverOnline(artists);
+  onlineShows=result.tracks;
 
   if (!onlineShows.length) {
-   throw Error(
-    "No playable MP3 recordings were found. Try another artist or search term. " +
-    "The source may not have recordings available for direct playback."
-   );
+   throw Error("No playable MP3 recordings were found. Try another artist. Not every artist has recordings in the Internet Archive Live Music Archive.");
   }
 
   status("Selecting performances and building your concert...");
-
-  queue = chooseTracks(onlineShows,settings);
-  position = -1;
+  queue=chooseTracks(onlineShows,settings);
+  position=-1;
 
   if (!queue.length) throw Error("No tracks could be selected.");
 
-  const totalSeconds = queue.reduce(
-   (sum,t)=>sum+(t.seconds || 480),0
-  );
+  const totalSeconds=queue.reduce((sum,t)=>sum+(t.seconds || 480),0);
+  const minutes=Math.round(totalSeconds/60);
+  const showCount=new Set(queue.map(t=>t.identifier)).size;
+  const artistCount=new Set(queue.map(t=>t.artist)).size;
 
-  const minutes = Math.round(totalSeconds/60);
-  const showCount = new Set(queue.map(t=>t.identifier)).size;
-  const artistCount = new Set(queue.map(t=>t.artist)).size;
+  $("sessionDescription").textContent=
+   queue.length+" tracks · approximately "+minutes+
+   " minutes · target intensity "+settings.intensity+"/10";
 
-  $("sessionDescription").textContent =
-   queue.length + " tracks · approximately " +
-   minutes + " minutes · " + settings.intensity + "/10 intensity";
+  $("sessionSummary").textContent=
+   "Your concert includes "+showCount+" live performances from "+
+   artistCount+" artists. Recordings are streamed online.";
 
-  $("sessionSummary").textContent =
-   "Your concert includes " + showCount +
-   " live performances from " + artistCount +
-   " artists. All selected recordings stream online.";
+  const host=$("tracks");
+  host.innerHTML="";
 
-  const host = $("tracks");
-  host.innerHTML = "";
-
-  queue.forEach((track,index) => {
-   const row = document.createElement("div");
-   row.className = "track-row";
-
-   const name = document.createElement("span");
-   name.textContent =
-    (index+1) + ". " + track.title +
-    " — " + track.artist +
-    " · " + track.show;
-
-   const play = document.createElement("button");
-   play.textContent = "Play";
-   play.onclick = () => playPosition(index);
-
+  queue.forEach((track,index)=>{
+   const row=document.createElement("div");
+   row.className="track-row";
+   const name=document.createElement("span");
+   name.textContent=(index+1)+". "+track.title+" — "+track.artist+" · "+track.show;
+   const play=document.createElement("button");
+   play.textContent="Play";
+   play.onclick=()=>playPosition(index);
    row.append(name,play);
    host.append(row);
   });
@@ -689,194 +548,144 @@ async function buildJam() {
   $("results").scrollIntoView({behavior:"smooth"});
 
  } catch(e) {
-  status("JamFlow: " + e.message);
+  status("JamFlow: "+e.message);
  } finally {
-  $("build").disabled = false;
+  $("build").disabled=false;
  }
 }
 
-$("build").onclick = buildJam;
-$("more").onclick = buildJam;
-$("playJam").onclick = () => playPosition(0);
-
-// --------------------------------------------------
-// AUDIO PLAYER
-// --------------------------------------------------
+$("build").onclick=buildJam;
+$("more").onclick=buildJam;
+$("playJam").onclick=()=>playPosition(0);
 
 function playPosition(index) {
  if (!queue.length) return;
-
- position = Math.max(0,Math.min(index,queue.length-1));
- const track = queue[position];
-
- player.src = track.url;
-
- $("nowPlaying").textContent =
-  (position+1) + " of " + queue.length +
-  " — " + track.title;
-
- $("playbackStatus").textContent =
-  "Streaming from " + track.source + ".";
-
- player.play().catch(() => {
-  $("playbackStatus").textContent =
-   "The source could not start automatically. Press Play on the player.";
+ position=Math.max(0,Math.min(index,queue.length-1));
+ const track=queue[position];
+ player.src=track.url;
+ $("nowPlaying").textContent=(position+1)+" of "+queue.length+" — "+track.title;
+ $("playbackStatus").textContent="Streaming from "+track.source+".";
+ player.play().catch(()=>{
+  $("playbackStatus").textContent="The source did not start automatically. Press Play on the audio player.";
  });
 }
 
 function nextTrack() {
- if (position < 0 || position >= queue.length-1) {
-  $("nowPlaying").textContent = "Concert complete.";
-  $("playbackStatus").textContent = "End of concert.";
-  position = -1;
+ if (position<0 || position>=queue.length-1) {
+  $("nowPlaying").textContent="Concert complete.";
+  $("playbackStatus").textContent="End of concert.";
+  position=-1;
   return;
  }
-
  playPosition(position+1);
 }
 
 function previousTrack() {
- if (position > 0) playPosition(position-1);
+ if (position>0) playPosition(position-1);
 }
 
-$("nextTrack").onclick = nextTrack;
-$("previousTrack").onclick = previousTrack;
-player.onended = nextTrack;
-
-player.onerror = () => {
- $("playbackStatus").textContent =
-  "This recording could not be streamed. Try the next track or open its Archive page.";
+$("nextTrack").onclick=nextTrack;
+$("previousTrack").onclick=previousTrack;
+player.onended=nextTrack;
+player.onerror=()=>{
+ $("playbackStatus").textContent="This recording could not be streamed. Try the next track or open its Archive page.";
 };
 
-// --------------------------------------------------
-// PRESERVE EXISTING JAMFLOW MUSIC DATABASE
-// --------------------------------------------------
-
+// Keep the existing JamFlow database and tracks store.
 function openLibrary() {
- return new Promise((resolve,reject) => {
-  const req = indexedDB.open("JamFlowMusicLibrary",1);
-
-  req.onupgradeneeded = () => {
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open("JamFlowMusicLibrary",1);
+  req.onupgradeneeded=()=>{
    if (!req.result.objectStoreNames.contains("tracks")) {
-    req.result.createObjectStore("tracks",{
-     keyPath:"id",autoIncrement:true
-    });
+    req.result.createObjectStore("tracks",{keyPath:"id",autoIncrement:true});
    }
   };
-
-  req.onsuccess = () => {
-   db = req.result;
-   db.onversionchange = () => db.close();
+  req.onsuccess=()=>{
+   db=req.result;
+   db.onversionchange=()=>db.close();
    resolve();
   };
-
-  req.onerror = () => reject(req.error);
-  req.onblocked = () => reject(
-   Error("Close other JamFlow tabs and reload.")
-  );
+  req.onerror=()=>reject(req.error);
+  req.onblocked=()=>reject(Error("Close other JamFlow tabs and reload."));
  });
 }
 
 function dbRequest(mode,action) {
- return new Promise((resolve,reject) => {
+ return new Promise((resolve,reject)=>{
   let tx,req;
-
   try {
-   tx = db.transaction("tracks",mode);
-   req = action(tx.objectStore("tracks"));
+   tx=db.transaction("tracks",mode);
+   req=action(tx.objectStore("tracks"));
   } catch(e) {
    reject(e);
    return;
   }
-
   if (req) {
-   req.onsuccess = () => resolve(req.result);
-   req.onerror = () => reject(req.error);
-   tx.onerror = () => reject(tx.error);
+   req.onsuccess=()=>resolve(req.result);
+   req.onerror=()=>reject(req.error);
+   tx.onerror=()=>reject(tx.error);
   } else {
-   tx.oncomplete = () => resolve();
-   tx.onerror = () => reject(tx.error);
+   tx.oncomplete=()=>resolve();
+   tx.onerror=()=>reject(tx.error);
   }
  });
 }
 
 function localTitle(name) {
- return String(name || "")
-  .replace(/\.[^.]+$/,"")
-  .replace(/_/g," ")
-  .trim();
+ return String(name || "").replace(/\.[^.]+$/,"").replace(/_/g," ").trim();
 }
 
 async function refreshLibrary() {
- savedFiles = await dbRequest("readonly",s=>s.getAll());
+ savedFiles=await dbRequest("readonly",s=>s.getAll());
+ savedUrls.forEach(url=>{if(url)URL.revokeObjectURL(url);});
+ savedUrls=savedFiles.map(file=>file.blob instanceof Blob?URL.createObjectURL(file.blob):null);
 
- savedUrls.forEach(url=>URL.revokeObjectURL(url));
-
- savedUrls = savedFiles.map(file =>
-  file.blob instanceof Blob ? URL.createObjectURL(file.blob) : null
- );
-
- $("libraryStatus").textContent =
-  savedFiles.length + " saved recordings in your existing library.";
-
+ $("libraryStatus").textContent=savedFiles.length+" saved recordings in your existing library.";
  renderSaved();
 }
 
 function renderSaved() {
- const host = $("savedList");
- host.innerHTML = "";
+ const host=$("savedList");
+ host.innerHTML="";
 
- savedFiles.forEach((record,index) => {
-  const row = document.createElement("div");
-  row.className = "track-row";
-
-  const name = document.createElement("span");
-  name.textContent =
-   (record.concertName || "Saved recording") +
-   " — " + (record.trackTitle || localTitle(record.name));
-
-  const play = document.createElement("button");
-  play.textContent = "Play";
-  play.onclick = () => {
+ savedFiles.forEach((record,index)=>{
+  const row=document.createElement("div");
+  row.className="track-row";
+  const name=document.createElement("span");
+  name.textContent=(record.concertName || "Saved recording")+" — "+(record.trackTitle || localTitle(record.name));
+  const play=document.createElement("button");
+  play.textContent="Play";
+  play.onclick=()=>{
    if (!savedUrls[index]) return;
-   queue = [{
-    type:"local",
-    title:record.trackTitle || localTitle(record.name),
-    url:savedUrls[index],
-    source:"Saved library"
-   }];
-   position = 0;
+   queue=[{type:"local",title:record.trackTitle || localTitle(record.name),url:savedUrls[index],source:"Saved library"}];
+   position=0;
    player.src=queue[0].url;
    $("nowPlaying").textContent=queue[0].title;
    $("playbackStatus").textContent="Playing saved recording.";
    player.play().catch(()=>{});
   };
-
   row.append(name,play);
   host.append(row);
  });
 
- if (!savedFiles.length) {
-  host.textContent = "No saved recordings. Online streaming works without importing music.";
- }
+ if (!savedFiles.length) host.textContent="No saved recordings. Online streaming works without importing music.";
 }
 
-$("audioFiles").onchange = async () => {
- const incoming = [...$("audioFiles").files];
- $("audioFiles").value = "";
-
+$("audioFiles").onchange=async()=>{
+ const incoming=[...$("audioFiles").files];
+ $("audioFiles").value="";
  if (!incoming.length) return;
 
- const name = $("concertName").value.trim();
+ const name=$("concertName").value.trim();
  if (!name) {
-  $("audioStatus").textContent = "Enter a concert name first.";
+  $("audioStatus").textContent="Enter a concert name first.";
   return;
  }
 
- const artist = $("concertArtist").value.trim() || "Unknown";
- const date = $("concertDate").value;
- const venue = $("concertVenue").value.trim();
- const key = [artist,date,name.toLowerCase()].join("|");
+ const artist=$("concertArtist").value.trim() || "Unknown";
+ const date=$("concertDate").value;
+ const venue=$("concertVenue").value.trim();
+ const key=[artist,date,name.toLowerCase()].join("|");
 
  try {
   for (const file of incoming) {
@@ -895,30 +704,19 @@ $("audioFiles").onchange = async () => {
    }));
   }
 
-  if (navigator.storage && navigator.storage.persist) {
-   await navigator.storage.persist();
-  }
-
+  if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
   await refreshLibrary();
-
-  $("audioStatus").textContent =
-   incoming.length + " recordings saved successfully.";
-
+  $("audioStatus").textContent=incoming.length+" recordings saved successfully.";
   $("concertName").value="";
   $("concertVenue").value="";
-
  } catch(e) {
-  $("audioStatus").textContent = "Import error: " + e.message;
+  $("audioStatus").textContent="Import error: "+e.message;
  }
 };
 
-openLibrary()
- .then(refreshLibrary)
- .catch(e => {
-  $("libraryStatus").textContent =
-   "Saved library unavailable: " + e.message;
- });
-
+openLibrary().then(refreshLibrary).catch(e=>{
+ $("libraryStatus").textContent="Saved library unavailable: "+e.message;
+});
 </script>
 </body>
 </html>
