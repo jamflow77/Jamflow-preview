@@ -19,9 +19,7 @@
 }
 *{box-sizing:border-box}
 body {
- margin:0;
- background:var(--bg);
- color:var(--text);
+ margin:0;background:var(--bg);color:var(--text);
  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
  line-height:1.5;
 }
@@ -30,27 +28,17 @@ header {
  background:linear-gradient(145deg,#29432f,#101713 80%);
  border-bottom:1px solid var(--line);
 }
-.logo {
- font-size:32px;
- font-weight:850;
- letter-spacing:-1px;
-}
+.logo{font-size:32px;font-weight:850;letter-spacing:-1px}
 .logo span{color:var(--gold)}
 header p{color:var(--muted);margin:5px 0}
 main{max-width:760px;margin:auto;padding:18px 15px 50px}
 .panel {
- background:var(--panel);
- border:1px solid var(--line);
- border-radius:16px;
- padding:18px;
- margin-bottom:17px;
+ background:var(--panel);border:1px solid var(--line);
+ border-radius:16px;padding:18px;margin-bottom:17px;
 }
 .eyebrow {
- color:var(--gold);
- font-size:12px;
- font-weight:800;
- letter-spacing:1.5px;
- text-transform:uppercase;
+ color:var(--gold);font-size:12px;font-weight:800;
+ letter-spacing:1.5px;text-transform:uppercase;
 }
 h2{font-size:21px;margin:5px 0 10px}
 h3{font-size:16px;margin:0}
@@ -58,51 +46,30 @@ h3{font-size:16px;margin:0}
 .field{margin:17px 0}
 label{display:block;font-size:14px;font-weight:700;margin-bottom:7px}
 select,input {
- width:100%;
- padding:13px;
- border:1px solid var(--line);
- border-radius:10px;
- background:#111a14;
- color:var(--text);
+ width:100%;padding:13px;border:1px solid var(--line);
+ border-radius:10px;background:#111a14;color:var(--text);
  font-size:16px;
 }
 input[type=range]{padding:0;accent-color:var(--gold)}
 button {
- padding:12px 15px;
- border:1px solid var(--line);
- border-radius:10px;
- background:#26372a;
- color:var(--text);
- font-size:14px;
- font-weight:750;
- cursor:pointer;
+ padding:12px 15px;border:1px solid var(--line);
+ border-radius:10px;background:#26372a;color:var(--text);
+ font-size:14px;font-weight:750;cursor:pointer;
 }
-button.primary {
- background:var(--gold);
- color:#172017;
- border-color:var(--gold);
-}
+button.primary{background:var(--gold);color:#172017;border-color:var(--gold)}
 button:disabled{opacity:.45}
 button:focus-visible,select:focus-visible,input:focus-visible {
- outline:2px solid var(--green);
- outline-offset:3px;
+ outline:2px solid var(--green);outline-offset:3px;
 }
 .buttons{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}
-.buttons button{flex:1}
+.buttons button{flex:1;min-width:115px}
 .status{color:var(--green);font-size:14px;margin:12px 0}
 .small{font-size:12px;color:var(--muted)}
 .summary {
- background:#24372a;
- border-radius:12px;
- padding:14px;
- margin:14px 0;
- color:var(--green);
- font-size:14px;
+ background:#24372a;border-radius:12px;padding:14px;
+ margin:14px 0;color:var(--green);font-size:14px;
 }
-.track {
- padding:13px 0;
- border-bottom:1px solid var(--line);
-}
+.track{padding:13px 0;border-bottom:1px solid var(--line)}
 .track:last-child{border-bottom:0}
 .track-title{font-weight:700;font-size:14px}
 .track-meta{font-size:12px;color:var(--muted);margin-top:3px}
@@ -111,23 +78,18 @@ button:focus-visible,select:focus-visible,input:focus-visible {
 #player{width:100%;margin-top:12px}
 .player-title{font-weight:750}
 .progress {
- height:5px;
- background:#344538;
- border-radius:5px;
- overflow:hidden;
- margin:12px 0;
+ height:5px;background:#344538;border-radius:5px;
+ overflow:hidden;margin:12px 0;
 }
 .progress div {
- height:100%;
- width:0;
- background:var(--gold);
+ height:100%;width:0;background:var(--gold);
  transition:width .3s;
 }
-footer {
- text-align:center;
- color:var(--muted);
- font-size:12px;
- padding:20px;
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+.library-status {
+ background:#18241c;border:1px solid var(--line);
+ border-radius:10px;padding:12px;margin:12px 0;
+ font-size:13px;color:var(--muted);
 }
 </style>
 </head>
@@ -212,12 +174,37 @@ footer {
 </section>
 
 <section class="panel">
+ <div class="eyebrow">Concert discovery</div>
+ <h2>Your Recording Pool</h2>
+ <p class="intro">
+ JamFlow keeps track of discovered performances so you
+ can create more concerts without repeatedly searching.
+ </p>
+
+ <div id="poolStatus" class="library-status">
+ No recordings discovered yet.
+ </div>
+
+ <button id="discoverMore" style="width:100%">
+  Discover More Concerts +
+ </button>
+
+ <p class="small">
+ Discovery information is saved on this device.
+ Audio continues to stream from its original source.
+ </p>
+</section>
+
+<section class="panel">
  <div class="eyebrow">The music</div>
  <h2>Now Playing</h2>
- <div id="nowPlaying" class="player-title">Your concert has not started.</div>
+ <div id="nowPlaying" class="player-title">
+ Your concert has not started.
+ </div>
  <p id="playStatus" class="intro">Your DJ is standing by.</p>
  <div class="progress"><div id="progress"></div></div>
  <audio id="player" controls preload="none"></audio>
+
  <div class="buttons">
   <button id="previous">Previous</button>
   <button id="next">Next Track</button>
@@ -225,23 +212,21 @@ footer {
 </section>
 
 <section class="panel">
- <div class="eyebrow">Discovery engine</div>
+ <div class="eyebrow">The JamFlow engine</div>
  <h2>About JamFlow</h2>
  <p class="intro">
  JamFlow searches the Internet Archive Live Music Archive
- for available live recordings.
+ for publicly available live recordings.
  </p>
  <p class="intro">
- It selects performances, combines artists, and plans a
- musical progression from opening through peak and cooldown.
- </p>
- <p class="small">
- Only recordings available for public streaming are considered.
- Availability depends on the recording and its source.
+ Its sequencing engine selects performances, combines
+ artists, and plans a progression from opening through
+ build, peak, and cooldown.
  </p>
  <p class="small">
  Musical classifications are currently estimates based on
- song titles and recording metadata, not actual audio AI analysis.
+ song titles and recording metadata, not actual AI audio analysis.
+ Recording permissions and streaming availability vary by show.
  </p>
 </section>
 
@@ -262,10 +247,70 @@ const ARTISTS = {
  phish:"Phish"
 };
 
-let tracks = [];
+const CACHE_KEY = "jamflow_recordings_v2";
+const PAGE_KEY = "jamflow_search_pages_v2";
+
+let tracks = loadCache();
 let queue = [];
 let position = -1;
 let searching = false;
+let discoveryPages = loadPages();
+
+function loadCache() {
+ try {
+  const data = JSON.parse(localStorage.getItem(CACHE_KEY) || "[]");
+  return Array.isArray(data) ? data : [];
+ } catch(e) {
+  return [];
+ }
+}
+
+function saveCache() {
+ try {
+  // Keep the most recent 500 recording entries.
+  localStorage.setItem(
+   CACHE_KEY,
+   JSON.stringify(tracks.slice(-500))
+  );
+ } catch(e) {
+  status("Recording cache is full. Existing recordings remain available this session.");
+ }
+}
+
+function loadPages() {
+ try {
+  return JSON.parse(localStorage.getItem(PAGE_KEY) || "{}");
+ } catch(e) {
+  return {};
+ }
+}
+
+function savePages() {
+ try {
+  localStorage.setItem(PAGE_KEY,JSON.stringify(discoveryPages));
+ } catch(e) {}
+}
+
+function status(message) {
+ $("status").textContent = message;
+}
+
+function selectedArtists() {
+ const choice = $("bands").value;
+
+ if(choice === "dead") return [ARTISTS.dead];
+ if(choice === "phish") return [ARTISTS.phish];
+
+ return [ARTISTS.dead,ARTISTS.phish];
+}
+
+function updatePoolStatus() {
+ const shows = new Set(tracks.map(t=>t.identifier)).size;
+
+ $("poolStatus").textContent =
+  tracks.length+" recording files from "+
+  shows+" different concerts are available for building new sets.";
+}
 
 $("duration").oninput = () => {
  $("durationValue").textContent = $("duration").value;
@@ -275,65 +320,70 @@ $("energy").oninput = () => {
  $("energyValue").textContent = $("energy").value;
 };
 
-function status(message) {
- $("status").textContent = message;
-}
-
-function selectedArtists() {
- const choice = $("bands").value;
- if(choice === "dead") return [ARTISTS.dead];
- if(choice === "phish") return [ARTISTS.phish];
- return [ARTISTS.dead,ARTISTS.phish];
-}
-
-async function getJSON(url) {
- const controller = new AbortController();
- const timeout = setTimeout(()=>controller.abort(),20000);
-
- try {
-  const response = await fetch(url,{signal:controller.signal});
-  if(!response.ok) throw Error("HTTP "+response.status);
-  return await response.json();
- } finally {
-  clearTimeout(timeout);
- }
-}
-
 function safeText(value) {
- return String(value || "").replace(/[\u0000-\u001f]/g," ").trim();
+ return String(value || "")
+  .replace(/[\u0000-\u001f]/g," ")
+  .trim();
+}
+
+function recordingKey(track) {
+ return track.identifier+"/"+track.filename;
 }
 
 function archiveURL(identifier,filename) {
- return "https://archive.org/download/" +
-  encodeURIComponent(identifier) + "/" +
+ return "https://archive.org/download/"+
+  encodeURIComponent(identifier)+"/"+
   filename.split("/").map(encodeURIComponent).join("/");
 }
 
 function seconds(value) {
  if(!value) return 0;
- const s = String(value);
+
+ const s=String(value);
+
  if(s.includes(":")) {
-  return s.split(":").map(Number).reduce((a,b)=>a*60+b,0);
+  return s.split(":").map(Number)
+   .reduce((a,b)=>a*60+b,0);
  }
- const n = Number(s);
+
+ const n=Number(s);
  return Number.isFinite(n)?n:0;
 }
 
 function trackMood(name) {
- if(/dark star|space|feedback|ambient|2001/i.test(name)) return "spacey";
- if(/blues|soul|sugaree|deal/i.test(name)) return "bluesy";
- if(/fire|playin|playing|tweezer|carini|disease|cavern/i.test(name)) return "energetic";
- if(/eyes|bird song|divided sky|reba|terrapin|rider|slave/i.test(name)) return "melodic";
- if(/other one|cryptical|melt|dark|mike's/i.test(name)) return "dark";
+ if(/dark star|space|feedback|ambient|2001/i.test(name))
+  return "spacey";
+
+ if(/blues|soul|sugaree|deal/i.test(name))
+  return "bluesy";
+
+ if(/fire|playin|playing|tweezer|carini|disease|cavern/i.test(name))
+  return "energetic";
+
+ if(/eyes|bird song|divided sky|reba|terrapin|rider|slave/i.test(name))
+  return "melodic";
+
+ if(/other one|cryptical|melt|dark|mike's/i.test(name))
+  return "dark";
+
  return "journey";
 }
 
 function energyScore(name) {
  let score=5;
- if(/fire|tweezer|carini|disease|cavern|melt|sugar magnolia/i.test(name)) score+=3;
- if(/dark star|space|feedback|drums|other one|2001/i.test(name)) score+=2;
- if(/ballad|brokedown|morning dew|ripple|attics|wading/i.test(name)) score-=2;
- if(/acoustic|slow|sleep/i.test(name)) score--;
+
+ if(/fire|tweezer|carini|disease|cavern|melt|sugar magnolia/i.test(name))
+  score+=3;
+
+ if(/dark star|space|feedback|drums|other one|2001/i.test(name))
+  score+=2;
+
+ if(/ballad|brokedown|morning dew|ripple|attics|wading/i.test(name))
+  score-=2;
+
+ if(/acoustic|slow|sleep/i.test(name))
+  score--;
+
  return Math.max(1,Math.min(10,score));
 }
 
@@ -346,18 +396,41 @@ function titleOf(filename) {
   .trim();
 }
 
-async function searchArtist(artist) {
+async function getJSON(url) {
+ const controller = new AbortController();
+ const timeout = setTimeout(()=>controller.abort(),25000);
+
+ try {
+  const response=await fetch(url,{signal:controller.signal});
+
+  if(!response.ok) {
+   throw Error("HTTP "+response.status);
+  }
+
+  return await response.json();
+
+ } finally {
+  clearTimeout(timeout);
+ }
+}
+
+// Search a different page of the Archive results each time.
+async function searchArtist(artist,page) {
  const params=new URLSearchParams();
 
- params.set("q",
-  'mediatype:etree AND (creator:"'+artist+'" OR title:"'+artist+'")'
+ params.set(
+  "q",
+  'collection:etree AND mediatype:etree AND (creator:"'+
+  artist+'" OR title:"'+artist+'")'
  );
 
- ["identifier","title","date","year","venue","downloads","creator"]
-  .forEach(field=>params.append("fl[]",field));
+ [
+  "identifier","title","date","year",
+  "venue","downloads","creator"
+ ].forEach(field=>params.append("fl[]",field));
 
- params.set("rows","30");
- params.set("page","1");
+ params.set("rows","50");
+ params.set("page",String(page));
  params.set("output","json");
  params.append("sort[]","downloads desc");
 
@@ -370,7 +443,8 @@ async function searchArtist(artist) {
 
 async function inspectShow(item,artist) {
  const data=await getJSON(
-  "https://archive.org/metadata/"+encodeURIComponent(item.identifier)
+  "https://archive.org/metadata/"+
+  encodeURIComponent(item.identifier)
  );
 
  const metadata=data.metadata || {};
@@ -383,52 +457,71 @@ async function inspectShow(item,artist) {
    file.source !== "original_private" &&
    !String(file.name).startsWith("__")
   )
-  .sort((a,b)=>String(a.name).localeCompare(
-   String(b.name),undefined,{numeric:true}
-  ));
+  .sort((a,b)=>
+   String(a.name).localeCompare(
+    String(b.name),undefined,{numeric:true}
+   )
+  );
 
  return files.map(file=>{
   const title=safeText(file.title || titleOf(file.name));
-  const show=safeText(metadata.title || item.title || item.identifier);
 
   return {
-   artist:safeText(metadata.creator || item.creator || artist),
-   show,
+   artist:artist,
+   show:safeText(metadata.title || item.title || item.identifier),
    date:safeText(metadata.date || item.date || ""),
    venue:safeText(metadata.venue || item.venue || ""),
    identifier:item.identifier,
-   title,
+   title:title,
    filename:file.name,
    url:archiveURL(item.identifier,file.name),
    seconds:seconds(file.length),
    mood:trackMood(title),
-   energy:energyScore(title+" "+show),
+   energy:energyScore(title),
    source:"Internet Archive"
   };
  });
 }
 
-async function discover() {
+async function discoverMore() {
  const artists=selectedArtists();
- const all=[];
+ const discovered=[];
  const errors=[];
 
  for(const artist of artists) {
-  status("Discovering "+artist+" concerts...");
+  const page=Number(discoveryPages[artist] || 1);
+
+  status(
+   "Searching "+artist+" recordings · results page "+page+"..."
+  );
 
   try {
-   const shows=await searchArtist(artist);
+   const shows=await searchArtist(artist,page);
 
    if(!shows.length) {
-    errors.push("No shows found for "+artist);
+    errors.push("No more results for "+artist);
+    discoveryPages[artist]=page;
     continue;
    }
 
-   // Inspect a selection of different performances.
-   const selected=shows.slice(0,12);
+   discoveryPages[artist]=page+1;
 
-   for(let i=0;i<selected.length;i+=4) {
-    const batch=selected.slice(i,i+4);
+   // Inspect up to 20 different concerts per artist.
+   const uniqueShows=[
+    ...new Map(
+     shows.filter(s=>s.identifier)
+      .map(s=>[s.identifier,s])
+    ).values()
+   ].slice(0,20);
+
+   for(let i=0;i<uniqueShows.length;i+=4) {
+    const batch=uniqueShows.slice(i,i+4);
+
+    status(
+     "Inspecting "+artist+" concerts · "+
+     Math.min(i+4,uniqueShows.length)+" of "+
+     uniqueShows.length+"..."
+    );
 
     const results=await Promise.allSettled(
      batch.map(show=>inspectShow(show,artist))
@@ -436,9 +529,9 @@ async function discover() {
 
     results.forEach(result=>{
      if(result.status==="fulfilled") {
-      all.push(...result.value);
+      discovered.push(...result.value);
      } else {
-      errors.push("Some recordings could not be inspected.");
+      errors.push("Some concerts could not be inspected.");
      }
     });
    }
@@ -448,14 +541,30 @@ async function discover() {
   }
  }
 
- // Remove exact duplicate recording files.
- const unique=new Map();
+ const existing=new Set(tracks.map(recordingKey));
 
- all.forEach(track=>{
-  unique.set(track.identifier+"/"+track.filename,track);
- });
+ let added=0;
 
- return {tracks:[...unique.values()],errors};
+ for(const track of discovered) {
+  const key=recordingKey(track);
+
+  if(!existing.has(key)) {
+   tracks.push(track);
+   existing.add(key);
+   added++;
+  }
+ }
+
+ // Remove duplicate recording files.
+ tracks=[
+  ...new Map(tracks.map(t=>[recordingKey(t),t])).values()
+ ];
+
+ saveCache();
+ savePages();
+ updatePoolStatus();
+
+ return {added,errors};
 }
 
 function shuffle(array) {
@@ -469,41 +578,59 @@ function shuffle(array) {
  return result;
 }
 
-function moodMatch(track,mood) {
- return mood==="journey" || track.mood===mood;
-}
-
 function phaseEnergy(index,total,target) {
  const progress=total<=1?0:index/(total-1);
 
- // Opening, build, peak, cooldown.
  if(progress<0.2) return Math.max(3,target-2);
  if(progress<0.5) return Math.min(10,target);
  if(progress<0.8) return Math.min(10,target+1);
+
  return Math.max(2,target-3);
+}
+
+function canonicalTitle(title) {
+ return title.toLowerCase()
+  .replace(/[^a-z0-9]/g,"")
+  .trim();
 }
 
 function chooseTracks(pool,settings) {
  let candidates=shuffle(pool);
 
  if(settings.jam==="short") {
-  const short=candidates.filter(t=>t.seconds>0 && t.seconds<600);
+  const short=candidates.filter(
+   t=>t.seconds>0 && t.seconds<600
+  );
+
   if(short.length>=3) candidates=short;
  }
 
- if(settings.jam==="epic") {
-  const long=candidates.filter(t=>t.seconds>=480);
+ if(settings.jam==="long") {
+  const long=candidates.filter(
+   t=>t.seconds>=360
+  );
+
   if(long.length>=3) candidates=long;
  }
 
+ if(settings.jam==="epic") {
+  const epic=candidates.filter(
+   t=>t.seconds>=480
+  );
+
+  if(epic.length>=3) candidates=epic;
+ }
+
  if(settings.mood!=="journey") {
-  const matching=candidates.filter(t=>moodMatch(t,settings.mood));
+  const matching=candidates.filter(
+   t=>t.mood===settings.mood
+  );
+
   if(matching.length>=3) candidates=matching;
  }
 
  const chosen=[];
  const used=new Set();
- const seenTitles=new Set();
  const showCounts=new Map();
 
  let total=0;
@@ -521,25 +648,32 @@ function chooseTracks(pool,settings) {
   let bestScore=-Infinity;
 
   for(const track of candidates) {
-   const key=track.identifier+"/"+track.filename;
+   const key=recordingKey(track);
+
    if(used.has(key)) continue;
 
-   // Avoid long runs from the same concert.
    const previous=chosen[chosen.length-1];
-   const sameShow=previous && previous.identifier===track.identifier;
+
+   const sameShow=
+    previous && previous.identifier===track.identifier;
 
    let score=10-Math.abs(track.energy-desired)*2;
 
-   if(sameShow) score-=5;
+   if(sameShow) score-=6;
 
-   // Encourage variety between artists and performances.
-   if(previous && previous.artist!==track.artist) score+=2;
+   // Encourage mixing the two bands.
+   if(previous && previous.artist!==track.artist)
+    score+=2;
 
    const showCount=showCounts.get(track.identifier)||0;
    score-=showCount*1.5;
 
-   // Different performances of the same song are allowed.
-   if(seenTitles.has(track.title.toLowerCase())) score-=0.5;
+   // Different performances of a song are allowed.
+   const duplicateTitle=chosen.some(
+    t=>canonicalTitle(t.title)===canonicalTitle(track.title)
+   );
+
+   if(duplicateTitle) score-=0.5;
 
    score+=Math.random()*2;
 
@@ -551,10 +685,8 @@ function chooseTracks(pool,settings) {
 
   if(!best) break;
 
-  used.add(best.identifier+"/"+best.filename);
+  used.add(recordingKey(best));
   chosen.push(best);
-
-  seenTitles.add(best.title.toLowerCase());
 
   showCounts.set(
    best.identifier,
@@ -581,10 +713,11 @@ function renderConcert() {
 
   const meta=document.createElement("div");
   meta.className="track-meta";
+
   meta.textContent=[
    track.artist,
    track.date,
-   track.show,
+   track.venue,
    track.seconds?Math.round(track.seconds/60)+" min":""
   ].filter(Boolean).join(" · ");
 
@@ -596,7 +729,10 @@ function renderConcert() {
   host.append(row);
  });
 
- const total=queue.reduce((sum,t)=>sum+(t.seconds||480),0);
+ const total=queue.reduce(
+  (sum,t)=>sum+(t.seconds||480),0
+ );
+
  const shows=new Set(queue.map(t=>t.identifier)).size;
  const artists=new Set(queue.map(t=>t.artist)).size;
 
@@ -612,61 +748,120 @@ function renderConcert() {
  $("concert").classList.remove("hidden");
 }
 
+function availableTracks() {
+ const artists=selectedArtists();
+
+ return tracks.filter(
+  t=>artists.includes(t.artist)
+ );
+}
+
 async function buildConcert() {
  if(searching) return;
 
  searching=true;
  $("build").disabled=true;
  $("another").disabled=true;
- $("concert").classList.add("hidden");
-
- const settings={
-  duration:Number($("duration").value),
-  energy:Number($("energy").value),
-  mood:$("mood").value,
-  jam:$("jam").value
- };
+ $("discoverMore").disabled=true;
 
  try {
-  status("Searching live concert recordings online...");
+  const settings={
+   duration:Number($("duration").value),
+   energy:Number($("energy").value),
+   mood:$("mood").value,
+   jam:$("jam").value
+  };
 
-  const result=await discover();
-  tracks=result.tracks;
+  let pool=availableTracks();
 
-  if(!tracks.length) {
+  // Search only when there are not enough cached recordings.
+  if(pool.length<5) {
+   status("Finding your first collection of concerts...");
+
+   const result=await discoverMore();
+   pool=availableTracks();
+
+   if(result.errors.length && !pool.length) {
+    throw Error(result.errors.join(" "));
+   }
+  }
+
+  if(!pool.length) {
    throw Error(
-    "No playable recordings were found. Try searching for one band at a time."
+    "No recordings found. Try selecting one band."
    );
   }
 
-  status("Planning the musical journey...");
+  status(
+   "Your DJ is arranging performances from "+
+   pool.length+" available recordings..."
+  );
 
-  queue=chooseTracks(tracks,settings);
+  queue=chooseTracks(pool,settings);
   position=-1;
 
-  if(!queue.length) throw Error("No tracks could be selected.");
+  if(!queue.length) {
+   throw Error("No tracks could be selected.");
+  }
 
   renderConcert();
 
   status(
-   "Concert created. Discovered "+tracks.length+
-   " available recordings."
+   "Concert created! "+pool.length+
+   " recordings were available to your DJ."
   );
 
   $("concert").scrollIntoView({behavior:"smooth"});
 
  } catch(error) {
   status("JamFlow: "+error.message);
+
  } finally {
   searching=false;
   $("build").disabled=false;
   $("another").disabled=false;
+  $("discoverMore").disabled=false;
  }
 }
 
+// Initial build and remix use the cached recording pool.
 $("build").onclick=buildConcert;
 $("another").onclick=buildConcert;
 $("play").onclick=()=>playPosition(0);
+
+// This button is the only button that deliberately
+// searches for additional recording pages.
+$("discoverMore").onclick=async()=>{
+ if(searching) return;
+
+ searching=true;
+ $("discoverMore").disabled=true;
+ $("build").disabled=true;
+ $("another").disabled=true;
+
+ try {
+  const result=await discoverMore();
+
+  status(
+   "Discovery finished. Added "+result.added+
+   " new recording files."
+  );
+
+  if(result.errors.length) {
+   $("poolStatus").textContent+=
+    " Some recordings could not be inspected.";
+  }
+
+ } catch(error) {
+  status("Discovery error: "+error.message);
+
+ } finally {
+  searching=false;
+  $("discoverMore").disabled=false;
+  $("build").disabled=false;
+  $("another").disabled=false;
+ }
+};
 
 function playPosition(index) {
  if(!queue.length) return;
@@ -694,8 +889,10 @@ function nextTrack() {
   playPosition(position+1);
  } else {
   position=-1;
+
   $("nowPlaying").textContent="Concert complete.";
-  $("playStatus").textContent="Your musical journey has ended.";
+  $("playStatus").textContent=
+   "Your musical journey has ended.";
  }
 }
 
@@ -705,11 +902,13 @@ function previousTrack() {
 
 $("next").onclick=nextTrack;
 $("previous").onclick=previousTrack;
+
 player.onended=nextTrack;
 
 player.onerror=()=>{
  $("playStatus").textContent=
-  "This recording could not be streamed. Skipping to the next performance.";
+  "This recording could not be streamed.";
+
  if(position>=0 && position<queue.length-1) {
   nextTrack();
  }
@@ -722,6 +921,16 @@ player.ontimeupdate=()=>{
  }
 };
 
+// Restore the recording pool when the page opens.
+updatePoolStatus();
+
+if(tracks.length) {
+ status(
+  "Welcome back. "+tracks.length+
+  " saved recording files are ready."
+ );
+}
 </script>
+
 </body>
 </html>
