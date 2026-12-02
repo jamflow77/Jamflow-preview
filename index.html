@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -48,26 +49,20 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 </style>
 </head>
 <body>
-
 <header>
 <div class="logo">jam<span>flow</span> ♪</div>
 <p>Your live-music AI concert DJ</p>
 </header>
 
 <main>
-
 <section class="panel">
 <div class="eyebrow">Your next musical journey</div>
 <h2>Build My Concert</h2>
-<p class="intro">
-Choose any artist to search available live-recording sources.
-JamFlow combines eligible performances into a new set.
-</p>
+<p class="intro">Choose any artist to search available live-recording sources.</p>
 
 <div class="field">
 <label for="artists">Artists (separate multiple bands with commas)</label>
-<input id="artists" value="Grateful Dead, Phish"
-placeholder="e.g. Grateful Dead, Phish, Pink Floyd">
+<input id="artists" value="Grateful Dead, Phish" placeholder="e.g. Grateful Dead, Phish, Pink Floyd">
 <div class="chips">
 <button type="button" data-artists="Grateful Dead, Phish">Dead + Phish</button>
 <button type="button" data-artists="The Beatles">The Beatles</button>
@@ -106,9 +101,7 @@ placeholder="e.g. Grateful Dead, Phish, Pink Floyd">
 <input id="energy" type="range" min="1" max="10" value="7">
 </div>
 
-<button class="primary" id="build" style="width:100%">
-Discover &amp; Build My Concert ♪
-</button>
+<button class="primary" id="build" style="width:100%">Discover &amp; Build My Concert ♪</button>
 <p id="status" class="status">Ready to discover live performances.</p>
 </section>
 
@@ -128,29 +121,20 @@ Discover &amp; Build My Concert ♪
 <section class="panel">
 <div class="eyebrow">Concert discovery</div>
 <h2>Your Recording Pool</h2>
-<p class="intro">
-Discovered recording details are saved in this browser,
-so you can build more concerts without repeating searches.
-</p>
-<div id="poolStatus" class="library-status">
-Checking this device's saved recordings…
-</div>
+<p class="intro">Discovered recordings are saved in this browser.</p>
+<div id="poolStatus" class="library-status">Checking saved recordings…</div>
 <div class="buttons">
 <button id="discoverMore">Discover More Concerts +</button>
 <button id="backup">Export Recording Backup</button>
 </div>
-<label for="restoreFile" class="small">
-Restore a previously exported JamFlow backup
-</label>
+<label for="restoreFile" class="small">Restore a previous JamFlow backup</label>
 <input id="restoreFile" type="file" accept="application/json,.json">
 </section>
 
 <section class="panel">
 <div class="eyebrow">The music</div>
 <h2>Now Playing</h2>
-<div id="nowPlaying" class="player-title">
-Your concert has not started.
-</div>
+<div id="nowPlaying" class="player-title">Your concert has not started.</div>
 <p id="playStatus" class="intro">Your DJ is standing by.</p>
 <div class="progress"><div id="progress"></div></div>
 <audio id="player" controls preload="none"></audio>
@@ -163,26 +147,9 @@ Your concert has not started.
 <section class="panel">
 <div class="eyebrow">The JamFlow engine</div>
 <h2>About JamFlow</h2>
-<p class="intro">
-The first discovery connector searches Internet Archive's
-Live Music Archive (etree) for live recordings.
-The artist field is open-ended, but results depend on
-whether an artist has recordings in that collection.
-</p>
-<p class="warning">
-A band name being searchable does not mean its concerts
-are available for free streaming. JamFlow must use
-recordings whose source and permissions allow access.
-Beatles and Pink Floyd may return no eligible results
-from this first source. Additional authorized providers
-can be added later.
-</p>
-<p class="small">
-Mood and energy are estimates from track names and metadata,
-not AI audio analysis. The current player plays tracks
-sequentially; true crossfading and beat/key-matched
-transitions are future upgrades.
-</p>
+<p class="intro">The first discovery connector searches Internet Archive's Live Music Archive.</p>
+<p class="warning">Only recordings whose archive creator matches the selected artist are accepted for new discoveries. Other authorized recording sources will be added later.</p>
+<p class="small">Mood and energy are estimates from track names and metadata. True audio analysis, crossfading and beat/key-matched transitions remain future upgrades.</p>
 </section>
 
 <footer>JamFlow · AI Concert DJ · Live Music Discovery</footer>
@@ -194,7 +161,6 @@ transitions are future upgrades.
 const $=id=>document.getElementById(id);
 const player=$('player');
 
-// Preserve the existing device-side recording collection.
 const CACHE_KEY='jamflow_recordings_v2';
 const PAGE_KEY='jamflow_search_pages_v2';
 
@@ -212,9 +178,8 @@ function loadCache(){
 }
 
 function loadPages(){
- try{
-  return JSON.parse(localStorage.getItem(PAGE_KEY)||'{}');
- }catch(e){return{}}
+ try{return JSON.parse(localStorage.getItem(PAGE_KEY)||'{}')}
+ catch(e){return{}}
 }
 
 function saveCache(){
@@ -222,29 +187,24 @@ function saveCache(){
   localStorage.setItem(CACHE_KEY,JSON.stringify(tracks));
   return true;
  }catch(e){
-  status('Browser storage is full. Your existing saved collection was not overwritten. Export a backup and avoid clearing website data.');
+  status('Storage is full. Existing recordings were not overwritten. Export a backup.');
   return false;
  }
 }
 
 function savePages(){
- try{
-  localStorage.setItem(PAGE_KEY,JSON.stringify(pages));
- }catch(e){}
+ try{localStorage.setItem(PAGE_KEY,JSON.stringify(pages))}
+ catch(e){}
 }
 
-function status(s){
- $('status').textContent=s;
-}
+function status(s){$('status').textContent=s}
 
 function safe(s){
  return String(s||'').replace(/[\u0000-\u001f]/g,' ').trim();
 }
 
 function artistsSelected(){
- return [...new Set(
-  $('artists').value.split(',').map(s=>safe(s)).filter(Boolean)
- )];
+ return [...new Set($('artists').value.split(',').map(s=>safe(s)).filter(Boolean))];
 }
 
 function showCount(){
@@ -252,39 +212,34 @@ function showCount(){
 }
 
 function updatePool(){
- $('poolStatus').textContent=
-  tracks.length+' recording files from '+showCount()+
-  ' different concerts are saved on this device.';
+ $('poolStatus').textContent=tracks.length+
+ ' recording files from '+showCount()+
+ ' different concerts are saved on this device.';
 }
 
 function recordingKey(t){
  return String(t.identifier||'')+'/'+
-  String(t.filename||t.url||t.title||'');
+ String(t.filename||t.url||t.title||'');
 }
 
 function archiveURL(id,name){
  return 'https://archive.org/download/'+
-  encodeURIComponent(id)+'/'+
-  String(name).split('/').map(encodeURIComponent).join('/');
+ encodeURIComponent(id)+'/'+
+ String(name).split('/').map(encodeURIComponent).join('/');
 }
 
 function seconds(v){
  if(!v)return 0;
  const s=String(v);
- if(s.includes(':')){
-  return s.split(':').map(Number).reduce((a,b)=>a*60+b,0);
- }
+ if(s.includes(':'))return s.split(':').map(Number).reduce((a,b)=>a*60+b,0);
  const n=Number(s);
  return Number.isFinite(n)?n:0;
 }
 
 function titleOf(file){
  return String(file).split('/').pop()
-  .replace(/\.[^.]+$/,'')
-  .replace(/_vbr/ig,'')
-  .replace(/_/g,' ')
-  .replace(/\s+/g,' ')
-  .trim();
+ .replace(/\.[^.]+$/,'').replace(/_vbr/ig,'')
+ .replace(/_/g,' ').replace(/\s+/g,' ').trim();
 }
 
 function moodOf(n){
@@ -312,66 +267,70 @@ async function getJSON(url){
   const r=await fetch(url,{signal:c.signal});
   if(!r.ok)throw Error('HTTP '+r.status);
   return await r.json();
- }finally{
-  clearTimeout(timer);
- }
+ }finally{clearTimeout(timer)}
 }
 
 function escapeQuery(s){
  return String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
 }
 
-// Search the Internet Archive Live Music Archive.
+function normalizeArtist(s){
+ return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+}
+
+function creatorMatches(creator,artist){
+ const values=Array.isArray(creator)?creator:[creator];
+ const wanted=normalizeArtist(artist);
+ return values.some(v=>normalizeArtist(v)===wanted);
+}
+
+function isCoreArtist(artist){
+ return ['gratefuldead','phish'].includes(normalizeArtist(artist));
+}
+
 async function searchArtist(artist,page){
  const p=new URLSearchParams();
  const a=escapeQuery(artist);
 
- p.set('q',
-  'collection:etree AND mediatype:etree AND (creator:"'+
-  a+'" OR title:"'+a+'")'
- );
+ // Search creator only. Do not accept a match based only on a show title.
+ p.set('q','collection:etree AND mediatype:etree AND creator:"'+a+'"');
 
  ['identifier','title','date','year','venue','downloads','creator']
-  .forEach(f=>p.append('fl[]',f));
+ .forEach(f=>p.append('fl[]',f));
 
  p.set('rows','50');
  p.set('page',String(page));
  p.set('output','json');
  p.append('sort[]','downloads desc');
 
- const d=await getJSON(
-  'https://archive.org/advancedsearch.php?'+p.toString()
- );
-
+ const d=await getJSON('https://archive.org/advancedsearch.php?'+p.toString());
  return d.response?.docs||[];
 }
 
 async function inspectShow(item,artist){
- const d=await getJSON(
-  'https://archive.org/metadata/'+encodeURIComponent(item.identifier)
- );
-
+ const d=await getJSON('https://archive.org/metadata/'+encodeURIComponent(item.identifier));
  const m=d.metadata||{};
+ const archiveCreator=m.creator||item.creator||'';
+
+ if(!creatorMatches(archiveCreator,artist)){
+  throw Error('Archive creator does not verify this artist.');
+ }
 
  const files=(d.files||[])
-  .filter(f=>
-   /\.mp3$/i.test(f.name||'')&&
-   f.private!==true&&
-   f.private!=='true'&&
-   f.source!=='original_private'&&
-   !String(f.name).startsWith('__')
-  )
-  .sort((a,b)=>
-   String(a.name).localeCompare(
-    String(b.name),undefined,{numeric:true}
-   )
-  );
+ .filter(f=>
+  /\.mp3$/i.test(f.name||'')&&
+  f.private!==true&&f.private!=='true'&&
+  f.source!=='original_private'&&
+  !String(f.name).startsWith('__')
+ )
+ .sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));
 
  return files.map(f=>{
   const title=safe(f.title||titleOf(f.name));
-
   return{
    artist,
+   archiveCreator:Array.isArray(archiveCreator)?archiveCreator.join('; '):String(archiveCreator),
+   verifiedArtist:true,
    show:safe(m.title||item.title||item.identifier),
    date:safe(m.date||item.date||''),
    venue:safe(m.venue||item.venue||''),
@@ -389,18 +348,14 @@ async function inspectShow(item,artist){
 
 async function discoverMore(){
  const names=artistsSelected();
-
  if(!names.length)throw Error('Enter at least one artist name.');
 
  let found=[];
  let errors=[];
- let newShows=0;
 
  for(const artist of names){
   const page=Number(pages[artist]||1);
-
-  status('Searching eligible live recordings for '+artist+
-   ' · page '+page+'…');
+  status('Searching verified recordings for '+artist+'…');
 
   try{
    const results=await searchArtist(artist,page);
@@ -412,22 +367,18 @@ async function discoverMore(){
 
    pages[artist]=page+1;
 
-   const known=new Set(
-    tracks.filter(t=>t.artist===artist).map(t=>t.identifier)
-   );
+   const known=new Set(tracks.filter(t=>t.artist===artist).map(t=>t.identifier));
 
    const shows=[
     ...new Map(
-     results.filter(x=>x.identifier&&!known.has(x.identifier))
-      .map(x=>[x.identifier,x])
+     results.filter(x=>
+      x.identifier&&creatorMatches(x.creator,artist)&&!known.has(x.identifier)
+     ).map(x=>[x.identifier,x])
     ).values()
    ].slice(0,16);
 
-   newShows+=shows.length;
-
    for(let i=0;i<shows.length;i+=4){
-    status('Checking '+artist+' concerts · '+
-     Math.min(i+4,shows.length)+' of '+shows.length+'…');
+    status('Checking '+artist+' concerts…');
 
     const batch=await Promise.allSettled(
      shows.slice(i,i+4).map(s=>inspectShow(s,artist))
@@ -435,15 +386,13 @@ async function discoverMore(){
 
     for(const r of batch){
      if(r.status==='fulfilled')found.push(...r.value);
-     else errors.push('Some show metadata could not be read for '+artist+'.');
+     else errors.push('Some recordings could not be verified for '+artist+'.');
     }
    }
-  }catch(e){
-   errors.push(artist+': '+e.message);
-  }
+  }catch(e){errors.push(artist+': '+e.message)}
  }
 
- const previousTracks=tracks;
+ const old=tracks;
  const have=new Set(tracks.map(recordingKey));
  let added=0;
 
@@ -458,37 +407,26 @@ async function discoverMore(){
 
  savePages();
  const saved=saveCache();
-
- if(!saved)tracks=previousTracks;
+ if(!saved)tracks=old;
 
  updatePool();
-
- return{
-  added:saved?added:0,
-  errors,
-  newShows,
-  saved
- };
+ return{added:saved?added:0,errors,saved};
 }
 
 function shuffle(a){
  const r=[...a];
-
  for(let i=r.length-1;i>0;i--){
   const j=Math.floor(Math.random()*(i+1));
   [r[i],r[j]]=[r[j],r[i]];
  }
-
  return r;
 }
 
 function phaseEnergy(i,n,target){
  const p=n<=1?0:i/(n-1);
-
  if(p<.2)return Math.max(2,target-2);
  if(p<.5)return target;
  if(p<.8)return Math.min(10,target+1);
-
  return Math.max(1,target-3);
 }
 
@@ -503,12 +441,10 @@ function chooseTracks(pool,settings){
   const x=c.filter(t=>t.seconds>0&&t.seconds<600);
   if(x.length>=3)c=x;
  }
-
  if(settings.jam==='long'){
   const x=c.filter(t=>t.seconds>=360);
   if(x.length>=3)c=x;
  }
-
  if(settings.jam==='epic'){
   const x=c.filter(t=>t.seconds>=480);
   if(x.length>=3)c=x;
@@ -522,19 +458,12 @@ function chooseTracks(pool,settings){
  const chosen=[];
  const used=new Set();
  const showCounts=new Map();
-
  let total=0;
  const target=settings.duration*60;
 
  while(total<target&&chosen.length<50){
-  const desired=phaseEnergy(
-   chosen.length,
-   Math.max(4,Math.ceil(target/480)),
-   settings.energy
-  );
-
-  let best=null;
-  let bestScore=-Infinity;
+  const desired=phaseEnergy(chosen.length,Math.max(4,Math.ceil(target/480)),settings.energy);
+  let best=null,bestScore=-Infinity;
 
   for(const t of c){
    const k=recordingKey(t);
@@ -542,37 +471,23 @@ function chooseTracks(pool,settings){
 
    const prev=chosen[chosen.length-1];
    const sameShow=prev&&prev.identifier===t.identifier;
-
    let score=10-Math.abs((Number(t.energy)||5)-desired)*2;
 
    if(sameShow)score-=6;
-
    if(prev&&prev.artist!==t.artist)score+=2;
-
    score-=(showCounts.get(t.identifier)||0)*1.5;
 
-   if(chosen.some(x=>canonical(x.title)===canonical(t.title))){
-    score-=.5;
-   }
-
+   if(chosen.some(x=>canonical(x.title)===canonical(t.title)))score-=.5;
    score+=Math.random()*2;
 
-   if(score>bestScore){
-    bestScore=score;
-    best=t;
-   }
+   if(score>bestScore){bestScore=score;best=t}
   }
 
   if(!best)break;
 
   used.add(recordingKey(best));
   chosen.push(best);
-
-  showCounts.set(
-   best.identifier,
-   (showCounts.get(best.identifier)||0)+1
-  );
-
+  showCounts.set(best.identifier,(showCounts.get(best.identifier)||0)+1);
   total+=best.seconds||480;
  }
 
@@ -593,10 +508,8 @@ function renderConcert(){
 
   const meta=document.createElement('div');
   meta.className='track-meta';
-  meta.textContent=[
-   t.artist,t.date,t.venue,
-   t.seconds?Math.round(t.seconds/60)+' min':''
-  ].filter(Boolean).join(' · ');
+  meta.textContent=[t.artist,t.date,t.venue,t.seconds?Math.round(t.seconds/60)+' min':'']
+   .filter(Boolean).join(' · ');
 
   const b=document.createElement('button');
   b.textContent='Play this track';
@@ -610,25 +523,22 @@ function renderConcert(){
  const shows=new Set(queue.map(t=>t.identifier)).size;
  const artists=new Set(queue.map(t=>t.artist)).size;
 
- $('description').textContent=
-  queue.length+' tracks · approximately '+Math.round(total/60)+' minutes';
-
- $('summary').textContent=
-  'This set draws from '+shows+' different concerts and '+
-  artists+' artists. Repeated song titles are allowed when '+
-  'they are different live performances.';
-
+ $('description').textContent=queue.length+' tracks · approximately '+Math.round(total/60)+' minutes';
+ $('summary').textContent='This set draws from '+shows+' different concerts and '+artists+
+ ' artists. Different live performances of the same song are allowed.';
  $('concert').classList.remove('hidden');
 }
 
 function currentPool(){
  const names=artistsSelected();
- return tracks.filter(t=>names.includes(t.artist));
+ return tracks.filter(t=>
+  names.includes(t.artist)&&
+  (isCoreArtist(t.artist)||t.verifiedArtist===true)
+ );
 }
 
 async function buildConcert(isRemix){
  if(busy)return;
-
  busy=true;
  $('build').disabled=$('another').disabled=$('discoverMore').disabled=true;
 
@@ -636,19 +546,17 @@ async function buildConcert(isRemix){
   let pool=currentPool();
 
   if(!pool.length&&!isRemix){
-   status('No saved recordings for these artists yet. Searching the Live Music Archive…');
-
+   status('No saved recordings for these artists. Searching the Live Music Archive…');
    const r=await discoverMore();
    pool=currentPool();
 
    if(!pool.length){
-    throw Error(r.errors.join(' ')||
-     'No eligible recordings were found for these artist names in the current source. Try Grateful Dead or Phish, or add another recording provider later.');
+    throw Error(r.errors.join(' ')||'No verified recordings found for these artists.');
    }
   }
 
   if(!pool.length){
-   throw Error('There are no saved recordings for the selected artists. Use Discover More Concerts first.');
+   throw Error('No saved verified recordings for these artists. Discover recordings first.');
   }
 
   status('Your DJ is arranging '+pool.length+' saved recordings…');
@@ -665,21 +573,31 @@ async function buildConcert(isRemix){
   if(isRemix){
    const previous=new Set(queue.map(recordingKey));
    const fresh=pool.filter(t=>!previous.has(recordingKey(t)));
-
    if(fresh.length>=3)sourcePool=fresh;
   }
 
   const next=chooseTracks(sourcePool,settings);
+  if(!next.length)throw Error('Not enough suitable tracks. Try another jam length or mood.');
 
-  if(!next.length){
-   throw Error('Not enough suitable tracks were found. Try a different jam length or mood.');
-  }
+  // Stop the previous concert before installing the new setlist.
+  player.pause();
+  player.removeAttribute('src');
+  player.load();
+  $('progress').style.width='0%';
 
   queue=next;
   position=-1;
   renderConcert();
 
-  status('Concert created from your saved recording pool. No new search was needed.');
+  if(isRemix){
+   // Create Another starts the newly generated concert, not the old audio.
+   playPosition(0);
+   status('New concert created. Starting the new setlist.');
+  }else{
+   $('nowPlaying').textContent='New concert ready.';
+   $('playStatus').textContent='Press Play Concert to begin.';
+   status('Concert created from your saved recording pool.');
+  }
 
  }catch(e){
   status('JamFlow: '+e.message);
@@ -691,21 +609,15 @@ async function buildConcert(isRemix){
 
 function playPosition(i){
  if(!queue.length)return;
-
  position=Math.max(0,Math.min(i,queue.length-1));
-
  const t=queue[position];
 
  player.src=t.url;
-
- $('nowPlaying').textContent=
-  (position+1)+' of '+queue.length+' · '+t.title;
-
+ $('nowPlaying').textContent=(position+1)+' of '+queue.length+' · '+t.title;
  $('playStatus').textContent=t.artist+' · '+t.show;
 
  player.play().catch(()=>
-  $('playStatus').textContent=
-   'Press Play on the audio player to start this recording.'
+  $('playStatus').textContent='Press Play on the audio player to start this recording.'
  );
 }
 
@@ -719,11 +631,8 @@ function nextTrack(){
  }
 }
 
-$('duration').oninput=()=>
- $('durationValue').textContent=$('duration').value;
-
-$('energy').oninput=()=>
- $('energyValue').textContent=$('energy').value;
+$('duration').oninput=()=>$('durationValue').textContent=$('duration').value;
+$('energy').oninput=()=>$('energyValue').textContent=$('energy').value;
 
 document.querySelectorAll('[data-artists]').forEach(b=>{
  b.onclick=()=>$('artists').value=b.dataset.artists;
@@ -733,39 +642,30 @@ $('build').onclick=()=>buildConcert(false);
 $('another').onclick=()=>buildConcert(true);
 $('play').onclick=()=>playPosition(0);
 $('next').onclick=nextTrack;
-
-$('previous').onclick=()=>{
- if(position>0)playPosition(position-1);
-};
+$('previous').onclick=()=>{if(position>0)playPosition(position-1)};
 
 player.onended=nextTrack;
 
 player.onerror=()=>{
- $('playStatus').textContent=
-  'This recording could not be streamed. Skipping to the next track.';
-
+ $('playStatus').textContent='This recording could not be streamed.';
  if(position>=0&&position<queue.length-1)nextTrack();
 };
 
 player.ontimeupdate=()=>{
  if(player.duration){
-  $('progress').style.width=
-   (player.currentTime/player.duration*100)+'%';
+  $('progress').style.width=(player.currentTime/player.duration*100)+'%';
  }
 };
 
 $('discoverMore').onclick=async()=>{
  if(busy)return;
-
  busy=true;
  $('discoverMore').disabled=$('build').disabled=$('another').disabled=true;
 
  try{
   const r=await discoverMore();
-
-  status('Discovery finished. Added '+r.added+
-   ' new recording files. '+(r.errors.length?r.errors.join(' '):''));
-
+  status('Discovery finished. Added '+r.added+' new recording files. '+
+   (r.errors.join(' ')||''));
  }catch(e){
   status('Discovery error: '+e.message);
  }finally{
@@ -774,29 +674,23 @@ $('discoverMore').onclick=async()=>{
  }
 };
 
-// Export the complete recording pool for safekeeping.
 $('backup').onclick=()=>{
- const blob=new Blob([
-  JSON.stringify({
-   format:'JamFlow recording backup',
-   version:2,
-   exportedAt:new Date().toISOString(),
-   tracks,
-   pages
-  },null,2)
- ],{type:'application/json'});
+ const blob=new Blob([JSON.stringify({
+  format:'JamFlow recording backup',
+  version:2,
+  exportedAt:new Date().toISOString(),
+  tracks,
+  pages
+ },null,2)],{type:'application/json'});
 
  const url=URL.createObjectURL(blob);
  const a=document.createElement('a');
-
  a.href=url;
  a.download='jamflow-recording-backup.json';
  a.click();
-
  setTimeout(()=>URL.revokeObjectURL(url),1500);
 };
 
-// Restore and merge a previous recording backup.
 $('restoreFile').onchange=async e=>{
  const f=e.target.files&&e.target.files[0];
  if(!f)return;
@@ -804,17 +698,12 @@ $('restoreFile').onchange=async e=>{
  try{
   const data=JSON.parse(await f.text());
   const incoming=Array.isArray(data)?data:data.tracks;
-
-  if(!Array.isArray(incoming)){
-   throw Error('This file does not contain a JamFlow recording backup.');
-  }
+  if(!Array.isArray(incoming))throw Error('Invalid JamFlow backup.');
 
   const map=new Map(tracks.map(t=>[recordingKey(t),t]));
 
   incoming.forEach(t=>{
-   if(t&&t.identifier&&t.filename){
-    map.set(recordingKey(t),t);
-   }
+   if(t&&t.identifier&&t.filename)map.set(recordingKey(t),t);
   });
 
   const old=tracks;
@@ -822,7 +711,7 @@ $('restoreFile').onchange=async e=>{
 
   if(!saveCache()){
    tracks=old;
-   throw Error('Not enough browser storage to restore the backup. Existing data was left unchanged.');
+   throw Error('Storage is full. Existing recordings were left unchanged.');
   }
 
   if(data.pages&&typeof data.pages==='object'){
@@ -831,10 +720,7 @@ $('restoreFile').onchange=async e=>{
   }
 
   updatePool();
-
-  status('Backup restored. '+tracks.length+
-   ' recording files are now saved on this device.');
-
+  status('Backup restored. '+tracks.length+' recording files are saved.');
  }catch(err){
   status('Restore failed: '+err.message);
  }finally{
@@ -843,10 +729,7 @@ $('restoreFile').onchange=async e=>{
 };
 
 updatePool();
-
-if(tracks.length){
- status('Welcome back. '+tracks.length+' saved recording files are ready.');
-}
+if(tracks.length)status('Welcome back. '+tracks.length+' saved recording files are ready.');
 </script>
 </body>
 </html>
