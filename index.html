@@ -140,8 +140,40 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <button class="primary" id="signUpButton">Create Account</button>
 <button id="signInButton">Sign In</button>
 </div>
-<p id="authStatus" class="status" aria-live="polite">Sign in or create an invited membership.</p>
+<button type="button" id="forgotPasswordButton" style="margin-top:10px">Forgot Password?</button>
 </div>
+
+<div id="passwordResetRequest" class="hidden">
+<h3>Reset your password</h3>
+<p class="member-note">Enter the email address associated with your JamFlow membership. If an account exists, we’ll send a reset link.</p>
+<div class="field">
+<label for="resetEmail">Email address</label>
+<input id="resetEmail" type="email" autocomplete="email" placeholder="you@example.com">
+</div>
+<div class="member-actions">
+<button class="primary" type="button" id="sendResetEmail">Send Reset Link</button>
+<button type="button" id="cancelReset">Cancel</button>
+</div>
+</div>
+
+<div id="passwordResetForm" class="hidden">
+<h3>Choose a new password</h3>
+<p class="member-note">Enter your new password below. Use at least 8 characters.</p>
+<div class="field">
+<label for="newPassword">New password</label>
+<input id="newPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+</div>
+<div class="field">
+<label for="confirmPassword">Confirm new password</label>
+<input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Enter it again">
+</div>
+<div class="member-actions">
+<button class="primary" type="button" id="saveNewPassword">Save New Password</button>
+<button type="button" id="cancelPasswordChange">Cancel</button>
+</div>
+</div>
+
+<p id="authStatus" class="status" aria-live="polite">Sign in or create an invited membership.</p>
 
 <div id="memberAccount" class="hidden">
 <div class="member-grid">
@@ -842,6 +874,7 @@ const consentStatus=$('consentStatus');
 let sb=null;
 let currentUser=null;
 let currentProfile=null;
+let passwordRecoveryActive=false;
 let analyticsSession=null;
 let analyticsLastTime=null;
 let analyticsLastTrack=null;
@@ -853,6 +886,87 @@ function memberMessage(message){
 
 function memberError(error){
  return error&&error.message?error.message:String(error||'Unknown error');
+}
+
+function showPasswordResetRequest(){
+ $('authForms').classList.add('hidden');
+ $('passwordResetForm').classList.add('hidden');
+ $('passwordResetRequest').classList.remove('hidden');
+ $('resetEmail').value=$('memberEmail').value.trim();
+ memberMessage('Enter your membership email address to request a reset link.');
+ $('resetEmail').focus();
+}
+
+async function sendPasswordReset(){
+ if(!sb){
+  memberMessage('The membership service is not available. Refresh the page and try again.');
+  return;
+ }
+ const email=$('resetEmail').value.trim();
+ if(!email){
+  memberMessage('Enter your email address.');
+  $('resetEmail').focus();
+  return;
+ }
+ $('sendResetEmail').disabled=true;
+ memberMessage('Requesting a password reset…');
+ try{
+  const redirectTo=window.location.origin+window.location.pathname;
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo});
+  if(error)throw error;
+  memberMessage('If an account exists for that email, a password reset link has been sent. Check your inbox.');
+ }catch(e){
+  memberMessage('Could not request password reset: '+memberError(e));
+ }finally{
+  $('sendResetEmail').disabled=false;
+ }
+}
+
+async function saveRecoveredPassword(){
+ if(!sb)return;
+ const password=$('newPassword').value;
+ const confirmation=$('confirmPassword').value;
+ if(password.length<8){
+  memberMessage('Your new password must contain at least 8 characters.');
+  $('newPassword').focus();
+  return;
+ }
+ if(password!==confirmation){
+  memberMessage('The passwords do not match.');
+  $('confirmPassword').focus();
+  return;
+ }
+ $('saveNewPassword').disabled=true;
+ memberMessage('Updating your password…');
+ try{
+  const {error}=await sb.auth.updateUser({password});
+  if(error)throw error;
+  passwordRecoveryActive=false;
+  $('passwordResetForm').classList.add('hidden');
+  $('newPassword').value='';
+  $('confirmPassword').value='';
+  currentUser=currentUser||((await sb.auth.getUser()).data.user);
+  if(currentUser){
+   await loadMemberProfile();
+   memberMessage('Your password has been changed. You are signed in to JamFlow.');
+  }else{
+   showSignedOut();
+   memberMessage('Your password has been changed. You can now sign in.');
+  }
+ }catch(e){
+  memberMessage('Password update failed: '+memberError(e));
+ }finally{
+  $('saveNewPassword').disabled=false;
+ }
+}
+
+async function cancelPasswordRecovery(){
+ passwordRecoveryActive=false;
+ try{
+  if(sb)await sb.auth.signOut();
+ }catch(e){}
+ showSignedOut();
+ memberMessage('Password reset cancelled. You can sign in again.');
 }
 
 function referralFromUrl(){
@@ -875,6 +989,8 @@ function referralPageUrl(code){
 
 function showSignedOut(){
  $('authForms').classList.remove('hidden');
+ $('passwordResetRequest').classList.add('hidden');
+ $('passwordResetForm').classList.add('hidden');
  $('memberAccount').classList.add('hidden');
  $('founderArea').classList.add('hidden');
  currentUser=null;
@@ -928,7 +1044,7 @@ async function loadMemberProfile(){
 }
 
 async function refreshSession(){
- if(!sb)return;
+ if(!sb||passwordRecoveryActive)return;
  const {data,error}=await sb.auth.getSession();
  if(error){
   memberMessage('Could not check your sign-in: '+error.message);
@@ -1277,6 +1393,15 @@ window.addEventListener('pagehide',()=>{
 
 $('signUpButton').addEventListener('click',signUp);
 $('signInButton').addEventListener('click',signIn);
+$('forgotPasswordButton').addEventListener('click',showPasswordResetRequest);
+$('sendResetEmail').addEventListener('click',sendPasswordReset);
+$('cancelReset').addEventListener('click',()=>{
+ $('passwordResetRequest').classList.add('hidden');
+ $('authForms').classList.remove('hidden');
+ memberMessage('Sign in or create an invited membership.');
+});
+$('saveNewPassword').addEventListener('click',saveRecoveredPassword);
+$('cancelPasswordChange').addEventListener('click',cancelPasswordRecovery);
 $('signOutButton').addEventListener('click',signOut);
 $('saveConsent').addEventListener('click',saveAnalyticsConsent);
 $('deleteListening').addEventListener('click',deleteListeningHistory);
@@ -1288,6 +1413,19 @@ if(window.supabase&&window.supabase.createClient){
  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 
  sb.auth.onAuthStateChange((event,session)=>{
+  if(event==='PASSWORD_RECOVERY'){
+   passwordRecoveryActive=true;
+   currentUser=session&&session.user?session.user:null;
+   $('authForms').classList.add('hidden');
+   $('passwordResetRequest').classList.add('hidden');
+   $('memberAccount').classList.add('hidden');
+   $('passwordResetForm').classList.remove('hidden');
+   memberMessage('Enter and confirm your new password.');
+   return;
+  }
+
+  if(passwordRecoveryActive)return;
+
   if(session&&session.user){
    currentUser=session.user;
    setTimeout(()=>loadMemberProfile(),0);
