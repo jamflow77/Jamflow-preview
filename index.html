@@ -246,7 +246,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 </section>
 
 <section class="panel" id="sharedLibrary">
-<div class="eyebrow">JamFlow community</div><h2>Shared Recording Library</h2><p class="intro">One verified catalog for all approved members. Your personal saves are kept separately.</p><div id="sharedLibraryStatus" class="library-status">Sign in to load the shared library.</div><div id="sharedLibraryList"></div>
+<div class="eyebrow">JamFlow community</div><h2>Shared Recording Library</h2><p class="intro">One verified catalog for all approved members. Your personal saves are kept separately.</p><div id="sharedLibraryStatus" class="library-status">Sign in to load the shared library.</div><div class="field"><label for="sharedConcertSearch">Find a concert</label><input id="sharedConcertSearch" type="search" placeholder="Search artist, date, venue, or concert"></div><div id="sharedConcertList"></div><div class="buttons"><button type="button" id="viewAllConcerts">View All Concerts</button></div><div id="sharedConcertDetail" class="hidden"></div>
 </section>
 <section class="panel" id="personalLibrary">
 <div class="eyebrow">Your collection</div><h2>My Saved Recordings</h2><p class="intro">Recordings you save are available in your personal collection.</p><div id="personalLibraryStatus" class="library-status">Sign in to load your saved recordings.</div><div id="personalLibraryList"></div>
@@ -1001,9 +1001,76 @@ function mapSharedRecording(row){
 
 let sharedRecordings=[];
 
+let sharedShowAll=false;
+let sharedSearchTerm='';
+
+function groupSharedConcerts(){
+ const groups=new Map();
+ sharedRecordings.forEach(t=>{
+  const key=t.identifier||recordingKey(t);
+  if(!groups.has(key))groups.set(key,{identifier:key,artist:t.artist||'',show:t.show||t.identifier||'Untitled concert',date:t.date||'',venue:t.venue||'',tracks:[]});
+  const g=groups.get(key);
+  g.tracks.push(t);
+  if(!g.date&&t.date)g.date=t.date;
+  if(!g.venue&&t.venue)g.venue=t.venue;
+ });
+ return [...groups.values()].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||a.show.localeCompare(b.show));
+}
+
+function openSharedConcert(concert){
+ const host=$('sharedConcertDetail');
+ $('sharedConcertList').classList.add('hidden');
+ $('sharedConcertSearch').parentElement.classList.add('hidden');
+ $('viewAllConcerts').parentElement.classList.add('hidden');
+ host.classList.remove('hidden');
+ host.replaceChildren();
+ const back=document.createElement('button');
+ back.textContent='← Back to concerts';
+ back.onclick=()=>{host.classList.add('hidden');$('sharedConcertList').classList.remove('hidden');$('sharedConcertSearch').parentElement.classList.remove('hidden');$('viewAllConcerts').parentElement.classList.remove('hidden')};
+ const heading=document.createElement('h3');
+ heading.textContent=concert.show;
+ const meta=document.createElement('p');
+ meta.className='track-meta';
+ meta.textContent=[concert.artist,concert.date,concert.venue].filter(Boolean).join(' · ');
+ const playAll=document.createElement('button');
+ playAll.className='primary';
+ playAll.textContent='Play This Concert';
+ playAll.onclick=()=>{queue=concert.tracks.slice();position=-1;playPosition(0)};
+ host.append(back,heading,meta,playAll);
+ concert.tracks.forEach(t=>{
+  const row=document.createElement('div');row.className='library-track';
+  const title=document.createElement('div');title.className='track-title';title.textContent=t.title;
+  const actions=document.createElement('div');actions.className='buttons';
+  const play=document.createElement('button');play.textContent='Play Track';play.onclick=()=>{queue=[t];position=-1;playPosition(0)};
+  const save=document.createElement('button');save.textContent='Save to My Library';save.onclick=()=>savePersonalRecording(t);
+  actions.append(play,save);row.append(title,actions);host.append(row);
+ });
+}
+
+function renderSharedConcertList(){
+ const host=$('sharedConcertList');
+ const concerts=groupSharedConcerts();
+ const term=sharedSearchTerm.trim().toLowerCase();
+ const filtered=term?concerts.filter(c=>[c.artist,c.show,c.date,c.venue,c.identifier].join(' ').toLowerCase().includes(term)):concerts;
+ const visible=sharedShowAll||term?filtered:filtered.slice(0,8);
+ host.replaceChildren();
+ visible.forEach(c=>{
+  const row=document.createElement('div');row.className='library-track';
+  const button=document.createElement('button');button.style.width='100%';button.style.textAlign='left';
+  button.textContent=c.show+' · '+c.tracks.length+' tracks';
+  button.onclick=()=>openSharedConcert(c);
+  const meta=document.createElement('div');meta.className='track-meta';meta.textContent=[c.artist,c.date,c.venue].filter(Boolean).join(' · ');
+  row.append(button,meta);host.append(row);
+ });
+ if(!filtered.length)host.textContent=term?'No concerts match that search.':'No shared concerts have been added yet.';
+ const viewButton=$('viewAllConcerts');
+ viewButton.textContent=sharedShowAll?'Show Recent Concerts':'View All Concerts';
+ viewButton.disabled=!!term||concerts.length<=8;
+}
+
 async function loadSharedLibrary(){
  if(!sb||!currentUser)return;
- const host=$('sharedLibraryList');
+ const host=$('sharedConcertList');
  $('sharedLibraryStatus').textContent='Loading the shared JamFlow catalog…';
  try{
   const {data,error}=await sb.from('recordings').select('id,archive_identifier,filename,artist,archive_creator,show_title,show_date,venue,track_title,source_url,duration_seconds,mood,energy,verified_artist').order('created_at',{ascending:false}).limit(1000);
@@ -1012,30 +1079,24 @@ async function loadSharedLibrary(){
   const merged=new Map(tracks.map(t=>[recordingKey(t),t]));
   sharedRecordings.forEach(t=>{if(!merged.has(recordingKey(t)))merged.set(recordingKey(t),t)});
   tracks=[...merged.values()];
-  saveCache();
-  updatePool();
-  $('sharedLibraryStatus').textContent=sharedRecordings.length+' shared recording files from '+new Set(sharedRecordings.map(t=>t.identifier)).size+' concerts are available to members.';
-  host.replaceChildren();
-  sharedRecordings.slice(0,100).forEach(t=>{
-   const row=document.createElement('div');
-   row.className='library-track';
-   const title=document.createElement('div');
-   title.className='track-title';
-   title.textContent=t.title;
-   const meta=document.createElement('div');
-   meta.className='track-meta';
-   meta.textContent=[t.artist,t.date,t.show,t.venue].filter(Boolean).join(' · ');
-   const save=document.createElement('button');
-   save.textContent='Save to My Library';
-   save.onclick=()=>savePersonalRecording(t);
-   row.append(title,meta,save);
-   host.append(row);
-  });
-  if(!sharedRecordings.length)host.textContent='The shared catalog is ready for verified recordings.';
+  saveCache();updatePool();
+  $('sharedLibraryStatus').textContent=sharedRecordings.length+' shared recording files across '+groupSharedConcerts().length+' concerts. The DJ can use the full catalog automatically.';
+  sharedShowAll=false;
+  renderSharedConcertList();
  }catch(e){
   $('sharedLibraryStatus').textContent='Could not load shared catalog: '+memberError(e);
+  host.replaceChildren();
  }
 }
+
+$('sharedConcertSearch').addEventListener('input',e=>{
+ sharedSearchTerm=e.target.value||'';
+ renderSharedConcertList();
+});
+$('viewAllConcerts').addEventListener('click',()=>{
+ sharedShowAll=!sharedShowAll;
+ renderSharedConcertList();
+});
 
 let personalSaved=[];
 
