@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -37,7 +36,7 @@ button:disabled{opacity:.45}
 .track-title{font-weight:700;font-size:14px}
 .track-meta{font-size:12px;color:var(--muted);margin-top:3px}
 .track button{margin-top:8px;padding:8px 12px}
-.hidden{display:none!important}
+.hidden{display:none!important}body.app-locked main>section:not(#membership),body.app-locked footer{display:none!important} .library-track{padding:10px 0;border-bottom:1px solid var(--line)} .library-track:last-child{border:0}
 #player{width:100%;margin-top:12px}
 .player-title{font-weight:750}
 .progress{height:5px;background:#344538;border-radius:5px;overflow:hidden;margin:12px 0}
@@ -61,7 +60,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 @media(max-width:420px){.member-grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
-<body>
+<body class="app-locked">
 <header>
 <div class="logo">jam<span>flow</span> ♪</div>
 <p>Your live-music AI concert DJ</p>
@@ -74,11 +73,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <p class="intro">Choose an artist or combine bands to discover available live recordings.</p>
 
 <div class="field">
-<label for="artists">Artists (separate multiple bands with commas)</label>
-<input id="artists" value="Grateful Dead, Phish" placeholder="e.g. Grateful Dead, Phish">
-<div class="chips">
-<button type="button" data-artists="Grateful Dead, Phish">Dead + Phish</button>
-</div>
+<label for="artists">Artists</label>
+<select id="artists"><option value="Grateful Dead, Phish" selected>Grateful Dead + Phish</option><option value="Grateful Dead">Grateful Dead</option><option value="Phish">Phish</option></select>
 </div>
 
 <div class="field">
@@ -95,6 +91,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <option value="energetic">Energetic and driving</option>
 <option value="melodic">Beautiful and melodic</option>
 <option value="dark">Dark and intense</option>
+<option value="funky">Funky grooves and deep-pocket jams</option>
 </select>
 </div>
 
@@ -198,12 +195,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 
 <hr class="member-divider">
 
-<h3>Listening data and privacy</h3>
-<p class="member-note">Listening analytics help us understand how people use JamFlow and prepare credible audience information for future conversations with bands and recording rights holders. We only record listening activity if you turn this on. You can change your choice or delete your listening history below.</p>
+<h3>Help Build the Future of JamFlow</h3>
+<p class="member-note">Optional listening analytics help us learn which artists, songs, and live performances members enjoy, improve recommendations, understand what the community wants, and demonstrate genuine listener interest when we approach bands and recording rights holders about licenses and permissions. We use aggregated audience and engagement statistics for product improvement and licensing discussions; we do not intend to share individual listening histories with bands or rights holders. Analytics are optional, are not required to use JamFlow, and do not give JamFlow permission to stream or distribute copyrighted recordings. You can change your choice or delete your listening history below.</p>
 
 <div class="consent-row">
 <input type="checkbox" id="analyticsConsent">
-<label for="analyticsConsent">I consent to JamFlow recording my listening time, artists, archive recording identifiers, and tracks started for product analytics. This is optional and is not required to use JamFlow.</label>
+<label for="analyticsConsent">I opt in to JamFlow recording my listening time, artists, archive recording identifiers, and tracks started to improve the service and produce aggregated audience statistics for future licensing discussions. This is optional and can be changed later.</label>
 </div>
 <div class="member-actions">
 <button class="primary" id="saveConsent">Save Privacy Choice</button>
@@ -240,6 +237,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <div id="description" class="intro"></div>
 <div id="summary" class="summary"></div>
 <h3>Your Setlist</h3>
+<p class="small">Use “Save to My Library” on a shared recording to keep it in your personal collection.</p>
 <div id="setlist"></div>
 <div class="buttons">
 <button class="primary" id="play">Play Concert ▶</button>
@@ -247,10 +245,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 </div>
 </section>
 
+<section class="panel" id="sharedLibrary">
+<div class="eyebrow">JamFlow community</div><h2>Shared Recording Library</h2><p class="intro">One verified catalog for all approved members. Your personal saves are kept separately.</p><div id="sharedLibraryStatus" class="library-status">Sign in to load the shared library.</div><div id="sharedLibraryList"></div>
+</section>
+<section class="panel" id="personalLibrary">
+<div class="eyebrow">Your collection</div><h2>My Saved Recordings</h2><p class="intro">Recordings you save are available in your personal collection.</p><div id="personalLibraryStatus" class="library-status">Sign in to load your saved recordings.</div><div id="personalLibraryList"></div>
+</section>
 <section class="panel">
 <div class="eyebrow">Concert discovery</div>
 <h2>Your Recording Pool</h2>
-<p class="intro">Discovered recordings are saved in this browser.</p>
+<p class="intro">This device keeps a local cache; the shared catalog is available to every approved member.</p>
 <div id="poolStatus" class="library-status">Checking saved recordings…</div>
 <div class="buttons">
 <button id="discoverMore">Discover More Concerts +</button>
@@ -372,6 +376,7 @@ function titleOf(file){
 }
 
 function moodOf(n){
+ if(/shakedown|fire on the mountain|moma dance|sneakin.? sally|boogie on|funky bitch|gumbo|bertha|feel like a stranger|dancin.? in the streets|mississippi half.?step/i.test(n))return'funky';
  if(/dark star|space|feedback|ambient|2001|echoes/i.test(n))return'spacey';
  if(/blues|soul|sugaree|deal/i.test(n))return'bluesy';
  if(/fire|playin|playing|tweezer|carini|disease|cavern|run like hell/i.test(n))return'energetic';
@@ -537,6 +542,9 @@ async function discoverMore(){
  savePages();
  const saved=saveCache();
  if(!saved)tracks=old;
+ if(saved&&window.jamflowPublishShared&&found.length){
+  try{await window.jamflowPublishShared(found)}catch(e){}
+ }
 
  updatePool();
  return{added:saved?added:0,errors,saved};
@@ -604,6 +612,7 @@ function chooseTracks(pool,settings){
 
    if(sameShow)score-=6;
    if(prev&&prev.artist!==t.artist)score+=2;
+   if(settings.mood==='funky'&&t.mood==='funky')score+=8;
    score-=(showCounts.get(t.identifier)||0)*1.5;
 
    if(chosen.some(x=>canonical(x.title)===canonical(t.title)))score-=.5;
@@ -644,7 +653,13 @@ function renderConcert(){
   b.textContent='Play this track';
   b.onclick=()=>playPosition(i);
 
-  row.append(title,meta,b);
+  const save=document.createElement('button');
+  const shared=window.jamflowFindSharedRecording?window.jamflowFindSharedRecording(t):null;
+  save.textContent='Save to My Library';
+  save.disabled=!shared;
+  save.onclick=()=>window.jamflowSavePersonalRecording&&window.jamflowSavePersonalRecording(shared);
+
+  row.append(title,meta,b,save);
   host.append(row);
  });
 
@@ -980,6 +995,123 @@ if(referralFromUrl()&&!referralInput.value){
  referralInput.value=referralFromUrl();
 }
 
+function mapSharedRecording(row){
+ return {id:row.id,artist:row.artist,archiveCreator:row.archive_creator,verifiedArtist:row.verified_artist===true,show:row.show_title,date:row.show_date||'',venue:row.venue||'',identifier:row.archive_identifier,title:row.track_title,filename:row.filename,url:row.source_url,seconds:Number(row.duration_seconds)||0,mood:row.mood||'journey',energy:Number(row.energy)||5,source:'Internet Archive Live Music Archive'};
+}
+
+let sharedRecordings=[];
+
+async function loadSharedLibrary(){
+ if(!sb||!currentUser)return;
+ const host=$('sharedLibraryList');
+ $('sharedLibraryStatus').textContent='Loading the shared JamFlow catalog…';
+ try{
+  const {data,error}=await sb.from('recordings').select('id,archive_identifier,filename,artist,archive_creator,show_title,show_date,venue,track_title,source_url,duration_seconds,mood,energy,verified_artist').order('created_at',{ascending:false}).limit(1000);
+  if(error)throw error;
+  sharedRecordings=(data||[]).map(mapSharedRecording);
+  const merged=new Map(tracks.map(t=>[recordingKey(t),t]));
+  sharedRecordings.forEach(t=>{if(!merged.has(recordingKey(t)))merged.set(recordingKey(t),t)});
+  tracks=[...merged.values()];
+  saveCache();
+  updatePool();
+  $('sharedLibraryStatus').textContent=sharedRecordings.length+' shared recording files from '+new Set(sharedRecordings.map(t=>t.identifier)).size+' concerts are available to members.';
+  host.replaceChildren();
+  sharedRecordings.slice(0,100).forEach(t=>{
+   const row=document.createElement('div');
+   row.className='library-track';
+   const title=document.createElement('div');
+   title.className='track-title';
+   title.textContent=t.title;
+   const meta=document.createElement('div');
+   meta.className='track-meta';
+   meta.textContent=[t.artist,t.date,t.show,t.venue].filter(Boolean).join(' · ');
+   const save=document.createElement('button');
+   save.textContent='Save to My Library';
+   save.onclick=()=>savePersonalRecording(t);
+   row.append(title,meta,save);
+   host.append(row);
+  });
+  if(!sharedRecordings.length)host.textContent='The shared catalog is ready for verified recordings.';
+ }catch(e){
+  $('sharedLibraryStatus').textContent='Could not load shared catalog: '+memberError(e);
+ }
+}
+
+let personalSaved=[];
+
+async function loadPersonalSavedRecordings(){
+ if(!sb||!currentUser)return;
+ const host=$('personalLibraryList');
+ $('personalLibraryStatus').textContent='Loading your saved recordings…';
+ try{
+  const {data,error}=await sb.from('member_saved_recordings').select('recording_id,recordings(id,archive_identifier,filename,artist,archive_creator,show_title,show_date,venue,track_title,source_url,duration_seconds,mood,energy,verified_artist)').eq('user_id',currentUser.id).order('created_at',{ascending:false});
+  if(error)throw error;
+  personalSaved=(data||[]).map(x=>x.recordings).filter(Boolean).map(mapSharedRecording);
+  host.replaceChildren();
+  $('personalLibraryStatus').textContent=personalSaved.length+' recordings saved to your personal library.';
+  personalSaved.forEach(t=>{
+   const row=document.createElement('div');
+   row.className='library-track';
+   const title=document.createElement('div');
+   title.className='track-title';
+   title.textContent=t.title;
+   const meta=document.createElement('div');
+   meta.className='track-meta';
+   meta.textContent=[t.artist,t.date,t.show].filter(Boolean).join(' · ');
+   const play=document.createElement('button');
+   play.textContent='Play recording';
+   play.onclick=()=>{queue=[t];position=-1;playPosition(0)};
+   const remove=document.createElement('button');
+   remove.textContent='Remove save';
+   remove.onclick=()=>removePersonalRecording(t);
+   row.append(title,meta,play,remove);
+   host.append(row);
+  });
+ }catch(e){
+  $('personalLibraryStatus').textContent='Could not load personal saves: '+memberError(e);
+ }
+}
+
+async function savePersonalRecording(track){
+ if(!sb||!currentUser||!track.id){
+  $('personalLibraryStatus').textContent='This recording must first be in the shared catalog before it can be saved.';
+  return;
+ }
+ const {error}=await sb.from('member_saved_recordings').upsert({user_id:currentUser.id,recording_id:track.id},{onConflict:'user_id,recording_id',ignoreDuplicates:true});
+ if(error){
+  $('personalLibraryStatus').textContent='Could not save recording: '+memberError(error);
+  return;
+ }
+ await loadPersonalSavedRecordings();
+ $('personalLibraryStatus').textContent='Saved to your personal library.';
+}
+
+async function removePersonalRecording(track){
+ if(!sb||!currentUser||!track.id)return;
+ const {error}=await sb.from('member_saved_recordings').delete().eq('user_id',currentUser.id).eq('recording_id',track.id);
+ if(error){
+  $('personalLibraryStatus').textContent='Could not remove save: '+memberError(error);
+  return;
+ }
+ await loadPersonalSavedRecordings();
+}
+
+async function publishSharedRecordings(found){
+ if(!sb||!currentUser||!currentProfile||!currentProfile.is_founder||!Array.isArray(found)||!found.length)return;
+ const rows=found.filter(t=>t.verifiedArtist===true&&t.identifier&&t.filename&&t.url).map(t=>({source:'internet_archive_live_music_archive',archive_identifier:t.identifier,filename:t.filename,artist:t.artist,archive_creator:t.archiveCreator,show_title:t.show,show_date:t.date||null,venue:t.venue||null,track_title:t.title,source_url:t.url,duration_seconds:t.seconds||null,mood:t.mood||'journey',energy:t.energy||5,verified_artist:true,created_by:currentUser.id}));
+ if(!rows.length)return;
+ const {error}=await sb.from('recordings').upsert(rows,{onConflict:'source,archive_identifier,filename',ignoreDuplicates:true});
+ if(error){
+  $('sharedLibraryStatus').textContent='New recordings are saved locally, but shared publishing failed: '+memberError(error);
+  return;
+ }
+ await loadSharedLibrary();
+}
+
+window.jamflowFindSharedRecording=track=>sharedRecordings.find(x=>recordingKey(x)===recordingKey(track))||null;
+window.jamflowSavePersonalRecording=savePersonalRecording;
+window.jamflowPublishShared=publishSharedRecordings;
+
 function referralPageUrl(code){
  const u=new URL(window.location.href);
  u.search='';
@@ -988,6 +1120,7 @@ function referralPageUrl(code){
 }
 
 function showSignedOut(){
+ document.body.classList.add('app-locked');
  $('authForms').classList.remove('hidden');
  $('passwordResetRequest').classList.add('hidden');
  $('passwordResetForm').classList.add('hidden');
@@ -998,6 +1131,7 @@ function showSignedOut(){
 }
 
 function showSignedIn(){
+ document.body.classList.remove('app-locked');
  $('authForms').classList.add('hidden');
  $('memberAccount').classList.remove('hidden');
 }
@@ -1018,6 +1152,8 @@ async function loadMemberProfile(){
 
  currentProfile=data;
  showSignedIn();
+ await loadSharedLibrary();
+ await loadPersonalSavedRecordings();
 
  $('memberNumber').textContent='#'+data.member_number;
  $('memberWelcome').textContent='Welcome to JamFlow, Member #'+data.member_number+'.';
