@@ -46,6 +46,19 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
 .chips button{font-size:12px;padding:8px 10px}
 .warning{border-left:3px solid var(--gold);padding:9px 12px;color:var(--muted);font-size:12px;margin-top:12px}
+.member-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.member-stat{background:#18241c;border:1px solid var(--line);border-radius:10px;padding:12px}
+.member-stat strong{display:block;color:var(--gold);font-size:22px}
+.member-stat span{font-size:12px;color:var(--muted)}
+.member-note{font-size:12px;color:var(--muted);line-height:1.5}
+.member-link{overflow-wrap:anywhere;background:#111a14;border:1px solid var(--line);padding:10px;border-radius:9px;font-size:12px;margin:8px 0}
+.member-actions{display:flex;gap:8px;flex-wrap:wrap}
+.member-actions button{flex:1}
+.member-divider{border:0;border-top:1px solid var(--line);margin:18px 0}
+.consent-row{display:flex;gap:10px;align-items:flex-start;margin:14px 0}
+.consent-row input{width:auto;margin-top:4px;flex:0 0 auto}
+.consent-row label{font-size:13px;font-weight:500;color:var(--muted)}
+@media(max-width:420px){.member-grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -102,6 +115,92 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <button class="primary" id="build" style="width:100%">Discover &amp; Build My Concert ♪</button>
 <p id="status" class="status">Ready to discover live performances.</p>
 </section>
+
+<!-- JAMFLOW MEMBERSHIP -->
+<section class="panel" id="membership">
+<div class="eyebrow">JamFlow community</div>
+<h2>Membership</h2>
+<p class="intro">JamFlow is free during its early development. Membership is invitation-only while we build the community.</p>
+
+<div id="authForms">
+<div class="field">
+<label for="memberEmail">Email address</label>
+<input id="memberEmail" type="email" autocomplete="email" placeholder="you@example.com">
+</div>
+<div class="field">
+<label for="memberPassword">Password</label>
+<input id="memberPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+</div>
+<div class="field">
+<label for="inviteCode">Invitation or referral code</label>
+<input id="inviteCode" autocomplete="off" placeholder="Enter your invitation code">
+<p class="member-note">You need an invitation code to create an account. If someone invited you, use their personal referral code.</p>
+</div>
+<div class="member-actions">
+<button class="primary" id="signUpButton">Create Account</button>
+<button id="signInButton">Sign In</button>
+</div>
+<p id="authStatus" class="status" aria-live="polite">Sign in or create an invited membership.</p>
+</div>
+
+<div id="memberAccount" class="hidden">
+<div class="member-grid">
+<div class="member-stat">
+<strong id="memberNumber">—</strong>
+<span>Your member number</span>
+</div>
+<div class="member-stat">
+<strong id="memberReferrals">—</strong>
+<span>Direct referrals</span>
+</div>
+</div>
+
+<p id="memberWelcome" class="intro"></p>
+<h3>Your personal invitation link</h3>
+<div class="member-link" id="referralLink">Loading your referral link…</div>
+<div class="member-actions">
+<button id="copyReferral">Copy Referral Link</button>
+<button id="shareReferral">Share Invitation</button>
+</div>
+<p class="member-note">Anyone who joins using your link is recorded as your direct referral. Each member has their own link. JamFlow does not currently pay cash referral commissions.</p>
+
+<hr class="member-divider">
+
+<h3>Listening data and privacy</h3>
+<p class="member-note">Listening analytics help us understand how people use JamFlow and prepare credible audience information for future conversations with bands and recording rights holders. We only record listening activity if you turn this on. You can change your choice or delete your listening history below.</p>
+
+<div class="consent-row">
+<input type="checkbox" id="analyticsConsent">
+<label for="analyticsConsent">I consent to JamFlow recording my listening time, artists, archive recording identifiers, and tracks started for product analytics. This is optional and is not required to use JamFlow.</label>
+</div>
+<div class="member-actions">
+<button class="primary" id="saveConsent">Save Privacy Choice</button>
+<button id="deleteListening">Delete My Listening History</button>
+</div>
+<p id="consentStatus" class="member-note" aria-live="polite"></p>
+
+<div id="founderArea" class="hidden">
+<hr class="member-divider">
+<div class="eyebrow">Founder controls</div>
+<h3>JamFlow audience dashboard</h3>
+<p class="member-note">Aggregated membership and opted-in listening statistics.</p>
+<div class="member-grid">
+<div class="member-stat"><strong id="dashMembers">—</strong><span>Total members</span></div>
+<div class="member-stat"><strong id="dashReferrals">—</strong><span>Direct founder referrals</span></div>
+<div class="member-stat"><strong id="dashListeners">—</strong><span>Unique opted-in listeners</span></div>
+<div class="member-stat"><strong id="dashOptIns">—</strong><span>Analytics opt-ins</span></div>
+<div class="member-stat"><strong id="dashSessions">—</strong><span>Listening sessions</span></div>
+<div class="member-stat"><strong id="dashTracks">—</strong><span>Tracks started</span></div>
+</div>
+<p class="member-note" id="dashMinutes"></p>
+<button id="refreshDashboard">Refresh Founder Dashboard</button>
+</div>
+
+<hr class="member-divider">
+<button id="signOutButton">Sign Out</button>
+</div>
+</section>
+<!-- END MEMBERSHIP -->
 
 <section class="panel hidden" id="concert">
 <div class="eyebrow">Your new concert</div>
@@ -321,7 +420,7 @@ async function inspectShow(item,artist){
   f.source!=='original_private'&&
   !String(f.name).startsWith('__')
  )
- .sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));
+ .sort((a,b)=>String(a.name).localeCompare(b.name,undefined,{numeric:true}));
 
  return files.map(f=>{
   const title=safe(f.title||titleOf(f.name));
@@ -577,7 +676,6 @@ async function buildConcert(isRemix){
   const next=chooseTracks(sourcePool,settings);
   if(!next.length)throw Error('Not enough suitable tracks. Try another jam length or mood.');
 
-  // Stop the previous concert before installing the new setlist.
   player.pause();
   player.removeAttribute('src');
   player.load();
@@ -588,7 +686,6 @@ async function buildConcert(isRemix){
   renderConcert();
 
   if(isRemix){
-   // Create Another starts the newly generated concert, not the old audio.
    playPosition(0);
    status('New concert created. Starting the new setlist.');
   }else{
@@ -728,6 +825,483 @@ $('restoreFile').onchange=async e=>{
 
 updatePool();
 if(tracks.length)status('Welcome back. '+tracks.length+' saved recording files are ready.');
+</script>
+
+<!-- SUPABASE MEMBERSHIP, REFERRALS AND OPT-IN LISTENING ANALYTICS -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
+<script>
+(() => {
+'use strict';
+
+const SUPABASE_URL='https://hwbmbfidyodnyebptfoj.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_JDc5mho3TgauPqm9vHgeGg_q-v9Ixq6';
+
+const authStatus=$('authStatus');
+const consentStatus=$('consentStatus');
+
+let sb=null;
+let currentUser=null;
+let currentProfile=null;
+let analyticsSession=null;
+let analyticsLastTime=null;
+let analyticsLastTrack=null;
+let analyticsFlushBusy=false;
+
+function memberMessage(message){
+ authStatus.textContent=message;
+}
+
+function memberError(error){
+ return error&&error.message?error.message:String(error||'Unknown error');
+}
+
+function referralFromUrl(){
+ try{
+  return new URLSearchParams(window.location.search).get('ref')||'';
+ }catch(e){return ''}
+}
+
+const referralInput=$('inviteCode');
+if(referralFromUrl()&&!referralInput.value){
+ referralInput.value=referralFromUrl();
+}
+
+function referralPageUrl(code){
+ const u=new URL(window.location.href);
+ u.search='';
+ u.searchParams.set('ref',code);
+ return u.toString();
+}
+
+function showSignedOut(){
+ $('authForms').classList.remove('hidden');
+ $('memberAccount').classList.add('hidden');
+ $('founderArea').classList.add('hidden');
+ currentUser=null;
+ currentProfile=null;
+}
+
+function showSignedIn(){
+ $('authForms').classList.add('hidden');
+ $('memberAccount').classList.remove('hidden');
+}
+
+async function loadMemberProfile(){
+ if(!sb||!currentUser)return;
+
+ const {data,error}=await sb
+  .from('profiles')
+  .select('user_id,member_number,referral_code,is_founder,analytics_consent,analytics_consent_at')
+  .eq('user_id',currentUser.id)
+  .single();
+
+ if(error){
+  memberMessage('Your account is signed in, but your member profile is not available yet. '+error.message);
+  return;
+ }
+
+ currentProfile=data;
+ showSignedIn();
+
+ $('memberNumber').textContent='#'+data.member_number;
+ $('memberWelcome').textContent='Welcome to JamFlow, Member #'+data.member_number+'.';
+
+ const link=referralPageUrl(data.referral_code);
+ $('referralLink').textContent=link;
+ $('analyticsConsent').checked=data.analytics_consent===true;
+
+ $('consentStatus').textContent=data.analytics_consent
+  ?'Listening analytics are enabled because you opted in.'
+  :'Listening analytics are currently off.';
+
+ const {data:count,error:countError}=await sb.rpc('get_my_referral_count');
+ $('memberReferrals').textContent=countError?'—':String(count||0);
+
+ if(data.is_founder){
+  $('founderArea').classList.remove('hidden');
+  await refreshFounderDashboard();
+ }else{
+  $('founderArea').classList.add('hidden');
+ }
+
+ memberMessage('You are signed in.');
+}
+
+async function refreshSession(){
+ if(!sb)return;
+ const {data,error}=await sb.auth.getSession();
+ if(error){
+  memberMessage('Could not check your sign-in: '+error.message);
+  return;
+ }
+ if(data.session){
+  currentUser=data.session.user;
+  await loadMemberProfile();
+ }else{
+  showSignedOut();
+ }
+}
+
+async function signUp(){
+ if(!sb)return;
+
+ const email=$('memberEmail').value.trim();
+ const password=$('memberPassword').value;
+ const inviteCode=$('inviteCode').value.trim();
+
+ if(!email||!password||!inviteCode){
+  memberMessage('Enter your email, password, and invitation or referral code.');
+  return;
+ }
+ if(password.length<8){
+  memberMessage('Please use a password with at least 8 characters.');
+  return;
+ }
+
+ $('signUpButton').disabled=true;
+ memberMessage('Creating your JamFlow account…');
+
+ try{
+  const {data,error}=await sb.auth.signUp({
+   email,
+   password,
+   options:{
+    data:{invite_code:inviteCode},
+    emailRedirectTo:window.location.href.split('?')[0]
+   }
+  });
+
+  if(error)throw error;
+
+  if(data.session){
+   currentUser=data.user;
+   await loadMemberProfile();
+   memberMessage('Your JamFlow account has been created.');
+  }else{
+   memberMessage('Account creation started. Check your email for the confirmation link. Your invitation is used when the account is created.');
+  }
+ }catch(e){
+  memberMessage('Signup failed: '+memberError(e));
+ }finally{
+  $('signUpButton').disabled=false;
+ }
+}
+
+async function signIn(){
+ if(!sb)return;
+
+ const email=$('memberEmail').value.trim();
+ const password=$('memberPassword').value;
+
+ if(!email||!password){
+  memberMessage('Enter your email address and password.');
+  return;
+ }
+
+ $('signInButton').disabled=true;
+ memberMessage('Signing in…');
+
+ try{
+  const {data,error}=await sb.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  currentUser=data.user;
+  await loadMemberProfile();
+ }catch(e){
+  memberMessage('Sign-in failed: '+memberError(e));
+ }finally{
+  $('signInButton').disabled=false;
+ }
+}
+
+async function signOut(){
+ if(!sb)return;
+
+ await flushListeningSession();
+ const {error}=await sb.auth.signOut();
+
+ if(error){
+  memberMessage('Sign-out failed: '+error.message);
+  return;
+ }
+
+ showSignedOut();
+ memberMessage('You have signed out.');
+}
+
+async function saveAnalyticsConsent(){
+ if(!sb||!currentUser||!currentProfile)return;
+
+ const enabled=$('analyticsConsent').checked;
+ $('saveConsent').disabled=true;
+ consentStatus.textContent='Saving your privacy choice…';
+
+ try{
+  if(!enabled){
+   await flushListeningSession();
+  }
+
+  const {error}=await sb
+   .from('profiles')
+   .update({
+    analytics_consent:enabled,
+    analytics_consent_at:new Date().toISOString()
+   })
+   .eq('user_id',currentUser.id);
+
+  if(error)throw error;
+
+  currentProfile.analytics_consent=enabled;
+  currentProfile.analytics_consent_at=new Date().toISOString();
+
+  if(!enabled){
+   analyticsSession=null;
+   analyticsLastTime=null;
+   analyticsLastTrack=null;
+  }
+
+  consentStatus.textContent=enabled
+   ?'Saved. Listening analytics are now enabled.'
+   :'Saved. Listening analytics are now disabled.';
+ }catch(e){
+  $('analyticsConsent').checked=currentProfile.analytics_consent===true;
+  consentStatus.textContent='Could not save your choice: '+memberError(e);
+ }finally{
+  $('saveConsent').disabled=false;
+ }
+}
+
+async function deleteListeningHistory(){
+ if(!sb||!currentUser)return;
+
+ if(!window.confirm('Delete all listening analytics records associated with your account? This cannot be undone.')){
+  return;
+ }
+
+ const {error}=await sb
+  .from('listening_sessions')
+  .delete()
+  .eq('user_id',currentUser.id);
+
+ if(error){
+  consentStatus.textContent='Could not delete listening history: '+error.message;
+ }else{
+  consentStatus.textContent='Your listening history has been deleted.';
+  if(currentProfile&&currentProfile.is_founder)await refreshFounderDashboard();
+ }
+}
+
+async function refreshFounderDashboard(){
+ if(!sb||!currentProfile||!currentProfile.is_founder)return;
+
+ $('refreshDashboard').disabled=true;
+
+ try{
+  const {data,error}=await sb.rpc('get_owner_dashboard');
+  if(error)throw error;
+
+  $('dashMembers').textContent=Number(data.total_members||0).toLocaleString();
+  $('dashReferrals').textContent=Number(data.direct_referrals||0).toLocaleString();
+  $('dashListeners').textContent=Number(data.unique_listeners||0).toLocaleString();
+  $('dashOptIns').textContent=Number(data.analytics_opt_ins||0).toLocaleString();
+  $('dashSessions').textContent=Number(data.total_listening_sessions||0).toLocaleString();
+  $('dashTracks').textContent=Number(data.tracks_started||0).toLocaleString();
+
+  const seconds=Number(data.total_listening_seconds||0);
+  const hours=(seconds/3600).toFixed(1);
+  $('dashMinutes').textContent='Total opted-in listening time: '+hours+' hours.';
+ }catch(e){
+  $('dashMinutes').textContent='Dashboard could not load: '+memberError(e);
+ }finally{
+  $('refreshDashboard').disabled=false;
+ }
+}
+
+async function copyReferral(){
+ const link=$('referralLink').textContent;
+ if(!link||link==='Loading your referral link…')return;
+
+ try{
+  await navigator.clipboard.writeText(link);
+  memberMessage('Your referral link has been copied.');
+ }catch(e){
+  memberMessage('Copy was blocked by the browser. You can select and copy the link above.');
+ }
+}
+
+async function shareReferral(){
+ const link=$('referralLink').textContent;
+ if(!link||link==='Loading your referral link…')return;
+
+ if(navigator.share){
+  try{
+   await navigator.share({
+    title:'Join me on JamFlow',
+    text:'I am inviting you to join JamFlow, a live-music concert DJ.',
+    url:link
+   });
+  }catch(e){}
+ }else{
+  await copyReferral();
+ }
+}
+
+/* Listening data is collected only after the signed-in member opts in. */
+function analyticsAllowed(){
+ return !!(
+  sb&&currentUser&&currentProfile&&
+  currentProfile.analytics_consent===true
+ );
+}
+
+function startAnalyticsSession(){
+ if(!analyticsAllowed())return;
+
+ if(!analyticsSession){
+  analyticsSession={
+   startedAt:new Date().toISOString(),
+   listenedSeconds:0,
+   artists:new Set(),
+   identifiers:new Set(),
+   tracksStarted:0
+  };
+ }
+}
+
+function analyticsTrackStarted(){
+ if(!analyticsAllowed()||position<0||!queue[position])return;
+
+ const t=queue[position];
+ const key=recordingKey(t);
+
+ if(key===analyticsLastTrack)return;
+ analyticsLastTrack=key;
+
+ startAnalyticsSession();
+ analyticsSession.tracksStarted++;
+
+ if(t.artist)analyticsSession.artists.add(t.artist);
+ if(t.identifier)analyticsSession.identifiers.add(t.identifier);
+
+ analyticsLastTime=player.currentTime||0;
+}
+
+async function flushListeningSession(){
+ if(!analyticsAllowed()||!analyticsSession||analyticsFlushBusy)return;
+
+ const session=analyticsSession;
+ if(session.listenedSeconds<1&&session.tracksStarted<1)return;
+
+ analyticsFlushBusy=true;
+
+ const payload={
+  user_id:currentUser.id,
+  started_at:session.startedAt,
+  ended_at:new Date().toISOString(),
+  listened_seconds:Math.max(0,Math.floor(session.listenedSeconds)),
+  artists:[...session.artists],
+  archive_identifiers:[...session.identifiers],
+  tracks_started:session.tracksStarted
+ };
+
+ try{
+  const {error}=await sb.from('listening_sessions').insert(payload);
+  if(error){
+   console.warn('JamFlow analytics could not be saved:',error.message);
+  }else if(currentProfile&&currentProfile.is_founder){
+   refreshFounderDashboard();
+  }
+
+  if(analyticsSession===session){
+   analyticsSession={
+    startedAt:new Date().toISOString(),
+    listenedSeconds:0,
+    artists:new Set(),
+    identifiers:new Set(),
+    tracksStarted:0
+   };
+  }
+ }catch(e){
+  console.warn('JamFlow analytics error:',e);
+ }finally{
+  analyticsFlushBusy=false;
+ }
+}
+
+function analyticsTick(){
+ if(!analyticsAllowed()||player.paused||player.ended)return;
+
+ const now=player.currentTime||0;
+
+ if(analyticsLastTime!==null){
+  const delta=now-analyticsLastTime;
+  if(delta>0&&delta<=4){
+   startAnalyticsSession();
+   analyticsSession.listenedSeconds+=delta;
+  }
+ }
+ analyticsLastTime=now;
+
+ if(analyticsSession&&analyticsSession.listenedSeconds>=30){
+  flushListeningSession();
+ }
+}
+
+player.addEventListener('playing',()=>{
+ if(!analyticsAllowed())return;
+ startAnalyticsSession();
+ analyticsTrackStarted();
+ analyticsLastTime=player.currentTime||0;
+});
+
+player.addEventListener('pause',()=>{
+ analyticsLastTime=null;
+ flushListeningSession();
+});
+
+player.addEventListener('ended',()=>{
+ analyticsLastTime=null;
+ flushListeningSession();
+});
+
+player.addEventListener('timeupdate',analyticsTick);
+
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'){
+  flushListeningSession();
+ }
+});
+
+window.addEventListener('pagehide',()=>{
+ flushListeningSession();
+});
+
+$('signUpButton').addEventListener('click',signUp);
+$('signInButton').addEventListener('click',signIn);
+$('signOutButton').addEventListener('click',signOut);
+$('saveConsent').addEventListener('click',saveAnalyticsConsent);
+$('deleteListening').addEventListener('click',deleteListeningHistory);
+$('copyReferral').addEventListener('click',copyReferral);
+$('shareReferral').addEventListener('click',shareReferral);
+$('refreshDashboard').addEventListener('click',refreshFounderDashboard);
+
+if(window.supabase&&window.supabase.createClient){
+ sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+
+ sb.auth.onAuthStateChange((event,session)=>{
+  if(session&&session.user){
+   currentUser=session.user;
+   setTimeout(()=>loadMemberProfile(),0);
+  }else if(event==='SIGNED_OUT'){
+   showSignedOut();
+  }
+ });
+
+ refreshSession();
+}else{
+ memberMessage('The membership service could not load. Refresh the page and try again.');
+}
+
+})();
 </script>
 </body>
 </html>
