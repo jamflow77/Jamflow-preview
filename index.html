@@ -689,6 +689,20 @@ async function buildConcert(isRemix){
  try{
   let pool=currentPool();
 
+  // Refresh the shared catalog for the selected artists so the DJ is not
+  // limited to recordings cached on this member's device.
+  if(window.jamflowGetSharedPool){
+   try{
+    status('Loading the community recording pool for your DJ…');
+    const shared=await window.jamflowGetSharedPool(artistsSelected());
+    const combined=new Map(pool.map(t=>[recordingKey(t),t]));
+    shared.forEach(t=>{if(t.verifiedArtist===true&&!combined.has(recordingKey(t)))combined.set(recordingKey(t),t)});
+    pool=[...combined.values()];
+   }catch(sharedError){
+    status('Using this device’s saved recordings; shared catalog refresh failed: '+sharedError.message);
+   }
+  }
+
   if(!pool.length&&!isRemix){
    status('No saved recordings for these artists. Searching the Live Music Archive…');
    const r=await discoverMore();
@@ -1172,6 +1186,27 @@ async function publishSharedRecordings(found){
 window.jamflowFindSharedRecording=track=>sharedRecordings.find(x=>recordingKey(x)===recordingKey(track))||null;
 window.jamflowSavePersonalRecording=savePersonalRecording;
 window.jamflowPublishShared=publishSharedRecordings;
+
+// Fetch every verified shared recording for the selected artists in pages.
+// This is called by the DJ at build time, independently of the phone cache.
+window.jamflowGetSharedPool=async function(artists){
+ if(!sb||!currentUser||!Array.isArray(artists)||!artists.length)return [];
+ const rows=[];
+ const pageSize=1000;
+ for(let offset=0;offset<10000;offset+=pageSize){
+  const {data,error}=await sb.from('recordings')
+   .select('id,archive_identifier,filename,artist,archive_creator,show_title,show_date,venue,track_title,source_url,duration_seconds,mood,energy,verified_artist')
+   .in('artist',artists)
+   .eq('verified_artist',true)
+   .order('created_at',{ascending:false})
+   .range(offset,offset+pageSize-1);
+  if(error)throw error;
+  rows.push(...(data||[]));
+  if(!data||data.length<pageSize)break;
+ }
+ sharedRecordings=rows.map(mapSharedRecording);
+ return sharedRecordings;
+};
 
 function referralPageUrl(code){
  const u=new URL(window.location.href);
