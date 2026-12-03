@@ -213,6 +213,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <div class="eyebrow">Founder controls</div>
 <h3>JamFlow audience dashboard</h3>
 <p class="member-note">Aggregated membership and opted-in listening statistics.</p>
+<hr class="member-divider">
+<h3>Automatic shared concert discovery</h3>
+<p class="member-note">JamFlow checks the Internet Archive for verified Grateful Dead and Phish concerts, then adds new public MP3 recordings to the shared catalog for every member.</p>
+<button class="primary" id="runSharedDiscovery">Discover New Concerts Now</button>
+<p class="member-note" id="sharedDiscoveryStatus" aria-live="polite">Automatic discovery is scheduled to run every 30 minutes.</p>
 <div class="member-grid">
 <div class="member-stat"><strong id="dashMembers">—</strong><span>Total members</span></div>
 <div class="member-stat"><strong id="dashReferrals">—</strong><span>Direct founder referrals</span></div>
@@ -1437,6 +1442,25 @@ async function deleteListeningHistory(){
   if(currentProfile&&currentProfile.is_founder)await refreshFounderDashboard();
  }
 }
+
+$('runSharedDiscovery').onclick=async()=>{
+ if(!sb||!currentProfile||!currentProfile.is_founder)return;
+ const button=$('runSharedDiscovery');
+ button.disabled=true;
+ $('sharedDiscoveryStatus').textContent='Searching the Live Music Archive and verifying new concert recordings…';
+ try{
+  const {data,error}=await sb.functions.invoke('jamflow-discover-shared',{body:{maxShowsPerArtist:3}});
+  if(error)throw error;
+  if(!data||!data.ok)throw Error(data?.error||'Discovery did not complete.');
+  const added=(data.summary||[]).reduce((n,x)=>n+Number(x.inserted||0),0);
+  $('sharedDiscoveryStatus').textContent='Discovery finished. Added '+added+' new recording files. '+(data.summary||[]).map(x=>x.artist+': '+x.checked+' concerts checked').join(' · ');
+  await loadSharedLibrary();
+ }catch(e){
+  $('sharedDiscoveryStatus').textContent='Discovery could not finish: '+memberError(e);
+ }finally{
+  button.disabled=false;
+ }
+};
 
 async function refreshFounderDashboard(){
  if(!sb||!currentProfile||!currentProfile.is_founder)return;
