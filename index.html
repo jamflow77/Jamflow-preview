@@ -1092,9 +1092,18 @@ async function loadSharedLibrary(){
  const host=$('sharedConcertList');
  $('sharedLibraryStatus').textContent='Loading the shared JamFlow catalog…';
  try{
-  const {data,error}=await sb.from('recordings').select('id,archive_identifier,filename,artist,archive_creator,show_title,show_date,venue,track_title,source_url,duration_seconds,mood,energy,verified_artist').order('created_at',{ascending:false}).limit(1000);
-  if(error)throw error;
-  sharedRecordings=(data||[]).map(mapSharedRecording);
+  const rows=[];
+  const pageSize=1000;
+  for(let offset=0;offset<10000;offset+=pageSize){
+   const {data,error}=await sb.from('recordings')
+    .select('id,archive_identifier,filename,artist,archive_creator,show_title,show_date,venue,track_title,source_url,duration_seconds,mood,energy,verified_artist')
+    .order('created_at',{ascending:false})
+    .range(offset,offset+pageSize-1);
+   if(error)throw error;
+   rows.push(...(data||[]));
+   if(!data||data.length<pageSize)break;
+  }
+  sharedRecordings=rows.map(mapSharedRecording);
   const merged=new Map(tracks.map(t=>[recordingKey(t),t]));
   sharedRecordings.forEach(t=>{if(!merged.has(recordingKey(t)))merged.set(recordingKey(t),t)});
   tracks=[...merged.values()];
