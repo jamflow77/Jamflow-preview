@@ -121,7 +121,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <div id="description" class="intro"></div>
 <div id="summary" class="summary"></div>
 <h3>Your Setlist</h3>
-<p class="small">Use “Save to My Library” on a shared recording to keep it in your personal collection.</p>
+<p class="small">The DJ uses audio files imported into your local library on this device.</p>
 <div id="setlist"></div>
 <div class="buttons">
 <button class="primary" id="play">Play Concert ▶</button>
@@ -134,7 +134,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <section class="panel">
 <div class="eyebrow">Concert discovery</div>
 <h2>Your Local Recording Pool</h2>
-<p class="intro">JamFlow stores concert details and source links, not audio files. Playback stays with the original provider whenever its terms permit it.</p>
+<p class="intro">Concert discovery stores show details and source links. The DJ uses only audio files you have imported and stored locally with permission.</p>
 <div id="poolStatus" class="library-status">Checking saved recordings…</div>
 <div class="buttons">
 <button id="discoverMore">Discover More Concerts +</button>
@@ -785,13 +785,8 @@ function renderConcert(){
 
 function currentPool(){
  const names=artistsSelected();
- return tracks.filter(t=>
-  names.includes(t.artist)&&
-  (t.localAudioId||(
-   normalizeArtist(t.artist)!=='phish'&&
-   (isCoreArtist(t.artist)||t.verifiedArtist===true)
-  ))
- );
+ // The DJ uses only audio files actually stored in this browser.
+ return tracks.filter(t=>names.includes(t.artist)&&!!t.localAudioId);
 }
 
 async function buildConcert(isRemix){
@@ -813,7 +808,7 @@ async function buildConcert(isRemix){
   }
 
   if(!pool.length){
-   throw Error('No saved verified recordings for these artists. Discover recordings first.');
+   throw Error('No locally stored audio for the selected artists yet. Import authorized audio files into My Library first.');
   }
 
   status('Your DJ is arranging '+pool.length+' saved recordings…');
