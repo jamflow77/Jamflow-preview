@@ -449,8 +449,8 @@ window.addEventListener('pagehide',()=>{
 
 
 const SOURCE_PROVIDERS=Object.freeze({
- internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''},
- phish_in:{label:'Phish.in',metadataDiscovery:true,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'personal_noncommercial_pending_review',sourcePage:()=> 'https://phish.in/'}
+ internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,inAppStreaming:true,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''},
+ phish_in:{label:'Phish.in',metadataDiscovery:true,inAppStreaming:false,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'personal_noncommercial_pending_review',sourcePage:()=> 'https://phish.in/'}
 });
 function providerIdForTrack(t){
  if(t.providerId&&SOURCE_PROVIDERS[t.providerId])return t.providerId;
@@ -458,6 +458,19 @@ function providerIdForTrack(t){
  return 'internet_archive_live_music_archive';
 }
 function providerForTrack(t){return SOURCE_PROVIDERS[providerIdForTrack(t)]||null;}
+// Internet Archive Live Music Archive recordings may be streamed in-app only
+// while JamFlow is a free, noncommercial service. Revisit before any paid,
+// ad-supported, or otherwise commercial launch; do not enable mixing/derivatives.
+function canInAppStream(t){
+ const p=providerForTrack(t);
+ if(!p||p.inAppStreaming!==true||!t.url)return false;
+ try{
+  const u=new URL(t.url);
+  return u.protocol==='https:'&&
+   (u.hostname==='archive.org'||u.hostname==='www.archive.org')&&
+   u.pathname.startsWith('/download/')&&/\.mp3$/i.test(u.pathname);
+ }catch(e){return false;}
+}
 function canAutoSequence(t){const p=providerForTrack(t);return !!p&&p.internalPlayback===true&&p.automaticSequencing===true;}
 function canMixTracks(a,b){const pa=providerForTrack(a),pb=providerForTrack(b);return !!pa&&!!pb&&pa.internalPlayback===true&&pb.internalPlayback===true&&pa.mixing===true&&pb.mixing===true;}
 function canAnalyzeTrack(t){const p=providerForTrack(t);return !!p&&p.internalPlayback===true&&p.audioAnalysis===true;}
@@ -987,17 +1000,17 @@ function playPosition(i){
  const t=queue[position];
  const provider=providerForTrack(t);
  $('nowPlaying').textContent=(position+1)+' of '+queue.length+' · '+t.title;
- if(!canAutoSequence(t)){
+ if(!canInAppStream(t)){
   player.pause();
   player.removeAttribute('src');
   player.load();
   const label=provider?provider.label:'Original provider';
-  $('playStatus').textContent=label+' is external-player only in JamFlow. Opening its original concert page; audio is not copied or streamed by JamFlow.';
+  $('playStatus').textContent=label+' must be opened at its original source. This recording is not enabled for in-app streaming.';
   openOriginalSource(t);
   return;
  }
  player.src=t.url;
- $('playStatus').textContent=t.artist+' · '+t.show;
+ $('playStatus').textContent=t.artist+' · '+t.show+' · Streaming from Internet Archive';
  player.play().catch(()=>
   $('playStatus').textContent='Press Play on the audio player to start this recording.'
  );
