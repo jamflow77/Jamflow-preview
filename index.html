@@ -114,7 +114,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <p id="status" class="status">Ready to discover live performances.</p>
 </section>
 
-<!-- END MEMBERSHIP -->
 
 <section class="panel hidden" id="concert">
 <div class="eyebrow">Your new concert</div>
@@ -613,9 +612,6 @@ async function discoverMore(){
  savePages();
  const saved=saveCache();
  if(!saved)tracks=old;
- if(saved&&window.jamflowPublishShared&&found.length){
-  try{await window.jamflowPublishShared(found)}catch(e){}
- }
 
  updatePool();
  return{added:saved?added:0,errors,saved};
