@@ -120,10 +120,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <h2>JamFlow Original Set</h2>
 <div id="description" class="intro"></div>
 <div id="summary" class="summary"></div>
-<div class="buttons">
-<button id="toggleSetlist" type="button">View track list</button>
-</div>
-<div id="setlist" class="hidden"></div>
+<div id="setlist"></div>
 <div class="buttons">
 <button class="primary" id="play">Play Concert ▶</button>
 <button id="stopContinuous" class="hidden">Stop Concert ■</button>
@@ -138,7 +135,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <div class="eyebrow">Concert discovery</div>
 <h2>Your Local Recording Pool</h2>
 <p class="intro">Find Grateful Dead live recordings with downloadable MP3 files on Internet Archive. Review each concert's recording notes and permissions before downloading or using a recording.</p>
-<div id="poolStatus" class="library-status">Checking saved recordings…</div><div id="discoveryResults"></div>
+<div id="poolStatus" class="library-status">Checking saved recordings…</div>
+<div class="buttons"><button id="toggleRecordingPool" type="button">View recording pool</button></div>
+<div id="discoveryResults" class="hidden"></div>
 <div class="buttons">
 <button id="discoverMore">Discover More Concerts +</button>
 <button id="backup">Export Recording Backup</button>
@@ -267,8 +266,18 @@ function updatePool(){
 }
 function renderDiscoveryLibrary(){
  const host=$('discoveryResults');if(!host)return;host.replaceChildren();
+ const toggle=$('toggleRecordingPool');
  const groups=new Map();
  tracks.filter(t=>t.identifier&&t.filename&&t.url).forEach(t=>{if(!groups.has(t.identifier))groups.set(t.identifier,[]);groups.get(t.identifier).push(t)});
+ if(toggle){
+  host.classList.add('hidden');
+  toggle.textContent='View recording pool ('+groups.size+' concerts)';
+  toggle.onclick=()=>{
+   const opening=host.classList.contains('hidden');
+   host.classList.toggle('hidden',!opening);
+   toggle.textContent=(opening?'Hide recording pool':'View recording pool')+' ('+groups.size+' concerts)';
+  };
+ }
  if(!groups.size){host.textContent='No concerts discovered yet. Tap Discover More Concerts to search the Live Music Archive.';return;}
  [...groups.entries()].sort((a,b)=>String(b[1][0].date||'').localeCompare(String(a[1][0].date||''))).forEach(([id,items])=>{
   const card=document.createElement('div');card.className='track';
