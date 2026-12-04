@@ -121,14 +121,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <div id="description" class="intro"></div>
 <div id="summary" class="summary"></div>
 <h3>Your Setlist</h3>
-<p class="small">The DJ can play audio previously saved on this device. New discovery results are provided as original-source download links.</p>
+<p class="small">Press Play Concert. JamFlow manages the transitions automatically when authorized audio is available on this device. New discoveries link to their original download sources.</p>
 <div id="setlist"></div>
 <div class="buttons">
 <button class="primary" id="play">Play Concert ▶</button>
-<button class="primary" id="playContinuous">Play as One Continuous Track ∞</button>
-<button id="stopContinuous" class="hidden">Stop Continuous Concert ■</button>
+<button id="stopContinuous" class="hidden">Stop Concert ■</button>
 <button id="another">Create Another ↻</button>
-<p id="continuousStatus" class="status">Your setlist can also play as one continuous concert, with automatic overlapping handoffs.</p><div class="bridge-option"><input type="checkbox" id="instrumentalBridge"><label for="instrumentalBridge">Experimental instrumental bridge layer — add a softly synthesized chord based on the recordings’ detected pitch content during transitions. This is an early prototype, not yet realistic instrument imitation.</label></div>
+<p id="continuousStatus" class="status">JamFlow handles transitions automatically when your authorized audio is available on this device.</p>
 </div>
 </section>
 
@@ -163,25 +162,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 </div>
 </section>
 
-<section class="panel" id="djMixer">
-<div class="eyebrow">DJ audio lab · local-only</div>
-<h2>Two-Deck Mixer</h2>
-<p class="intro">Test real crossfading with two audio files already on your device. Files stay in this browser session; JamFlow does not upload or save them.</p>
-<div class="mixer-deck"><div class="mixer-label"><span>Deck A · incoming / outgoing</span><span id="deckAName">No file loaded</span></div><input id="deckAFile" type="file" accept="audio/*"></div>
-<div class="mixer-deck"><div class="mixer-label"><span>Deck B · incoming / outgoing</span><span id="deckBName">No file loaded</span></div><input id="deckBFile" type="file" accept="audio/*"></div>
-<div class="field"><div class="mixer-label"><label for="crossfade">Crossfade balance</label><span id="crossfadeValue">50% A / 50% B</span></div><div class="mixer-range"><span>A</span><input id="crossfade" type="range" min="0" max="100" value="0"><span>B</span></div><p class="small">Equal-power fade: the outgoing deck fades down as the incoming deck fades up.</p></div>
-<div class="buttons mixer-actions"><button class="primary" id="mixerPlay">Play Loaded Decks</button><button id="mixerFade">Auto Crossfade A → B</button><button id="mixerPause">Pause Both</button></div>
-<div class="buttons mixer-actions"><button id="mixerTone">Run Test Tones</button><button id="mixerStop">Stop / Reset</button></div>
-<p id="mixerStatus" class="status" aria-live="polite">Choose two audio files, or run the built-in tone test.</p>
-<p class="dj-engine-note">This is a genuine browser Web Audio mixer with independent deck gains and an equal-power crossfade. It is a local testing tool, separate from the provider-restricted concert player. Use audio you own or are authorized to test. Beat matching, tempo detection, and automatic musical phrase alignment are future upgrades.</p>
-</section>
+
 
 <section class="panel">
 <div class="eyebrow">The JamFlow engine</div>
 <h2>About JamFlow</h2>
 <p class="intro">JamFlow discovers recordings and links to files hosted by their original providers. Downloads remain on the provider site; JamFlow does not rehost or redistribute concert audio.</p>
 <p class="warning">JamFlow links to source-hosted downloads only. Check each recording's notes and rights information; public availability is not blanket permission for commercial use, redistribution, or remixing.</p>
-<p class="small">The DJ now builds an intentional energy arc and scores each transition using available track metadata. These are arrangement decisions, not claims of waveform analysis or audible mixing. Audio-based beat/key matching and crossfading require an authorized audio test source.</p>
+<p class="small">The DJ plans an intentional energy arc. When authorized audio is available on this device, JamFlow's two virtual decks handle overlapping transitions automatically. The mixer is not part of the website controls.</p>
 </section>
 
 
@@ -196,120 +184,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 
 const $=id=>document.getElementById(id);
 const player=$('player');
-const mixer={
- context:null,decks:[],files:[],oscillators:[],fadeFrame:0,urls:[]
-};
-function mixerStatus(message){$('mixerStatus').textContent=message}
-function ensureMixer(){
- if(mixer.context)return mixer.context;
- const AudioCtx=window.AudioContext||window.webkitAudioContext;
- if(!AudioCtx)throw Error('This browser does not support Web Audio.');
- mixer.context=new AudioCtx();
- mixer.decks=[0,1].map((index)=>{
-  const gain=mixer.context.createGain();
-  gain.gain.value=index===0?1:0;
-  gain.connect(mixer.context.destination);
-  return{gain,audio:null,source:null};
- });
- return mixer.context;
-}
-function setCrossfade(value){
- const x=Math.max(0,Math.min(100,Number(value)))/100;
- if(!mixer.context)return;
- // Equal-power curves avoid the perceived volume dip of a linear crossfade.
- mixer.decks[0].gain.gain.setTargetAtTime(Math.cos(x*Math.PI/2),mixer.context.currentTime,0.025);
- mixer.decks[1].gain.gain.setTargetAtTime(Math.sin(x*Math.PI/2),mixer.context.currentTime,0.025);
- $('crossfade').value=Math.round(x*100);
- $('crossfadeValue').textContent=Math.round((1-x)*100)+'% A / '+Math.round(x*100)+'% B';
-}
-async function loadMixerFile(index,file){
- if(!file)return;
- const ctx=ensureMixer();
- await ctx.resume();
- const deck=mixer.decks[index];
- if(deck.audio){deck.audio.pause();deck.audio.removeAttribute('src');deck.audio.load();}
- if(deck.source){try{deck.source.disconnect()}catch(e){}}
- const url=URL.createObjectURL(file);
- mixer.urls.push(url);
- const audio=new Audio();
- audio.preload='auto';
- audio.src=url;
- const source=ctx.createMediaElementSource(audio);
- source.connect(deck.gain);
- deck.audio=audio;deck.source=source;
- $('deck'+(index?'B':'A')+'Name').textContent=file.name;
- mixerStatus('Loaded '+file.name+' on Deck '+(index?'B':'A')+'. Choose the other deck, then play.');
-}
-function pauseMixer(){
- mixer.decks.forEach(d=>{if(d.audio)d.audio.pause()});
- mixer.oscillators.forEach(o=>{try{o.stop()}catch(e){}});
- mixer.oscillators=[];
- if(mixer.fadeFrame)cancelAnimationFrame(mixer.fadeFrame);
- mixer.fadeFrame=0;
-}
-function playMixer(){
- const ctx=ensureMixer();
- ctx.resume().then(()=>{
-  const loaded=mixer.decks.filter(d=>d.audio);
-  if(!loaded.length){mixerStatus('Load at least one local audio file first, or use Run Test Tones.');return;}
-  mixer.decks.forEach(d=>{if(d.audio){d.audio.currentTime=0;d.audio.play().catch(()=>mixerStatus('Tap Play Loaded Decks again to allow audio playback.'))}});
-  mixerStatus('Both loaded decks are playing. Move the crossfade slider to blend them.');
- });
-}
-function runToneTest(){
- const ctx=ensureMixer();
- pauseMixer();
- ctx.resume().then(()=>{
-  const frequencies=[440,554.37];
-  mixer.oscillators=frequencies.map((frequency,index)=>{
-   const osc=ctx.createOscillator();
-   osc.type='sine';osc.frequency.value=frequency;
-   osc.connect(mixer.decks[index].gain);
-   osc.start();
-   return osc;
-  });
-  setCrossfade(0);
-  mixerStatus('Test tones playing: Deck A is 440 Hz and Deck B is 554 Hz. Try the crossfade slider or Auto Crossfade.');
- });
-}
-function autoCrossfade(){
- const ctx=ensureMixer();
- if(!mixer.decks[0].audio||!mixer.decks[1].audio){
-  mixerStatus('Load audio on both decks before starting an automatic crossfade.');return;
- }
- ctx.resume().then(()=>{
-  mixer.decks.forEach(d=>{if(d.audio&&d.audio.paused)d.audio.play().catch(()=>{})});
-  if(mixer.fadeFrame)cancelAnimationFrame(mixer.fadeFrame);
-  const start=performance.now(),duration=8000;
-  const frame=now=>{
-   const p=Math.min(1,(now-start)/duration);
-   setCrossfade(p*100);
-   if(p<1)mixer.fadeFrame=requestAnimationFrame(frame);
-   else{mixer.fadeFrame=0;mixerStatus('Crossfade complete. Deck B is now fully in the mix.');}
-  };
-  mixer.fadeFrame=requestAnimationFrame(frame);
-  mixerStatus('Crossfading from Deck A to Deck B over 8 seconds.');
- });
-}
-$('deckAFile').addEventListener('change',e=>loadMixerFile(0,e.target.files&&e.target.files[0]).catch(err=>mixerStatus(err.message)));
-$('deckBFile').addEventListener('change',e=>loadMixerFile(1,e.target.files&&e.target.files[0]).catch(err=>mixerStatus(err.message)));
-$('crossfade').addEventListener('input',e=>setCrossfade(e.target.value));
-$('mixerPlay').addEventListener('click',playMixer);
-$('mixerFade').addEventListener('click',autoCrossfade);
-$('mixerPause').addEventListener('click',()=>{pauseMixer();mixerStatus('Both decks paused.');});
-$('mixerTone').addEventListener('click',runToneTest);
-$('mixerStop').addEventListener('click',()=>{
- pauseMixer();
- mixer.decks.forEach(d=>{if(d.audio)d.audio.currentTime=0});
- setCrossfade(0);
- mixerStatus('Mixer stopped and reset to Deck A.');
-});
-window.addEventListener('pagehide',()=>{
- pauseMixer();
- mixer.urls.forEach(url=>URL.revokeObjectURL(url));
-});
-
-
 const SOURCE_PROVIDERS=Object.freeze({internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,inAppStreaming:false,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''}});
 function providerIdForTrack(t){if(t.localAudioId)return 'user_authorized_local';if(t.providerId&&SOURCE_PROVIDERS[t.providerId])return t.providerId;return 'internet_archive_live_music_archive';}
 function providerForTrack(t){return SOURCE_PROVIDERS[providerIdForTrack(t)]||null;}
@@ -1021,7 +895,7 @@ async function prepareContinuousConcert(){
 }
 function playGeneratedInstrumentalBridge(previous,next,duration){
  const d=continuousDJ,ctx=d.context;
- if(!$('instrumentalBridge')?.checked||!previous?.audioProfile?.dominantPitchClasses?.length||!next?.audioProfile?.dominantPitchClasses?.length)return;
+ if(!previous?.audioProfile?.dominantPitchClasses?.length||!next?.audioProfile?.dominantPitchClasses?.length)return;
  const left=previous.audioProfile.dominantPitchClasses,right=next.audioProfile.dominantPitchClasses;
  const shared=left.filter(pc=>right.includes(pc)),root=(shared.length?shared:left)[0];
  if(!Number.isInteger(root))return;
@@ -1031,7 +905,7 @@ function playGeneratedInstrumentalBridge(previous,next,duration){
  const nodes=[];
  notes.forEach((midi,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=i===3?'sine':'triangle';osc.frequency.value=440*Math.pow(2,(midi-69)/12);gain.gain.value=i===3?.42:.2;osc.connect(gain);gain.connect(master);osc.start(now);osc.stop(now+span+.05);nodes.push(osc,gain)});
  d.bridgeNodes.push(master,...nodes);
- continuousStatus('Experimental tonal bridge · synthesized chord selected from detected shared pitch content.');
+ continuousStatus('JamFlow is blending the next performance.');
 }
 function beginContinuousTransition(){
  const d=continuousDJ;if(d.stopped||d.transitioning)return;
@@ -1105,7 +979,15 @@ document.querySelectorAll('[data-artists]').forEach(b=>{
 
 $('build').onclick=()=>discoverMore().then(r=>{renderDiscoveryLibrary();status('Discovery finished. Added '+r.added+' downloadable MP3 entries. '+(r.errors.join(' ')||'Review source notes and rights information before use.'));}).catch(e=>status('Discovery error: '+e.message));
 $('another').onclick=()=>buildConcert(true);
-$('play').onclick=()=>playPosition(0);
+$('play').onclick=async()=>{
+ if(queue.length&&queue.every(t=>t.localAudioId)){
+  try{$('play').disabled=true;continuousStatus('Preparing your concert…');await prepareContinuousConcert()}
+  catch(e){continuousStatus('Could not play this concert: '+e.message)}
+  finally{$('play').disabled=false}
+ }else{
+  playPosition(0);
+ }
+};
 $('next').onclick=nextTrack;
 $('previous').onclick=()=>{if(position>0)playPosition(position-1)};
 
