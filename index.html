@@ -134,7 +134,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <section class="panel">
 <div class="eyebrow">Concert discovery</div>
 <h2>Your Local Recording Pool</h2>
-<p class="intro">Find Grateful Dead live recordings with downloadable MP3 files on Internet Archive. Review each concert's recording notes and permissions before downloading or using a recording.</p>
+<p class="intro">Discover concert metadata and original-source MP3 files for private AI-DJ development. JamFlow does not publicly stream, host, or redistribute source recordings.</p>
 <div id="poolStatus" class="library-status">Checking saved recordings…</div>
 <div class="buttons"><button id="toggleRecordingPool" type="button">View recording pool</button></div>
 <div id="discoveryResults" class="hidden"></div>
@@ -167,14 +167,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <section class="panel">
 <div class="eyebrow">The JamFlow engine</div>
 <h2>About JamFlow</h2>
-<p class="intro">JamFlow discovers recordings and links to files hosted by their original providers. Downloads remain on the provider site; JamFlow does not rehost or redistribute concert audio.</p>
-<p class="warning">JamFlow links to source-hosted downloads only. Check each recording's notes and rights information; public availability is not blanket permission for commercial use, redistribution, or remixing.</p>
-<p class="small">The DJ plans an intentional energy arc. When authorized audio is available on this device, JamFlow's two virtual decks handle overlapping transitions automatically. The mixer is not part of the website controls.</p>
+<p class="intro">JamFlow is a private AI-DJ development tool. It discovers live-performance metadata and points to original providers for source downloads. JamFlow does not publicly stream, host, or redistribute concert recordings.</p>
+<p class="warning">Playback and audio analysis inside JamFlow are restricted to audio files saved locally on this device. JamFlow never streams source recordings directly from Internet Archive. Download availability does not itself grant remix, redistribution, or commercial-use rights.</p>
+<p class="small">The DJ plans setlists from metadata. Continuous mixing and audio analysis operate only on local audio that you are entitled to use.</p>
 </section>
 
 
 
-<section class="panel" id="sourcePermissions"><div class="eyebrow">Provider permissions</div><h2>Original-source downloads</h2><p class="intro">JamFlow finds public MP3 file entries and links directly to the original Archive download. Review each concert's recording notes and rights information before downloading or using a recording.</p><p class="warning">Internet Archive Live Music Archive recordings are generally offered for noncommercial circulation subject to uploader and rights-holder conditions. Public availability is not blanket permission. JamFlow does not rehost, redistribute, or automatically remix these recordings.</p></section>
+<section class="panel" id="sourcePermissions"><div class="eyebrow">Provider permissions</div><h2>Original-source downloads</h2><p class="intro">JamFlow automatically reads available Archive metadata, recording notes, and license/rights fields when discovering a concert. It records those details for review and links only to the original provider for any download.</p><p class="warning">This is a screening aid, not a legal determination. If terms mention noncommercial use or are unclear, treat the recording as restricted until you confirm that your private development use is allowed. JamFlow does not publicly stream, host, or redistribute source recordings.</p></section>
 
 <footer>JamFlow · AI Concert DJ · Live Music Discovery</footer>
 </main>
@@ -187,17 +187,7 @@ const player=$('player');
 const SOURCE_PROVIDERS=Object.freeze({internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,inAppStreaming:false,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''}});
 function providerIdForTrack(t){if(t.localAudioId)return 'user_authorized_local';if(t.providerId&&SOURCE_PROVIDERS[t.providerId])return t.providerId;return 'internet_archive_live_music_archive';}
 function providerForTrack(t){return SOURCE_PROVIDERS[providerIdForTrack(t)]||null;}
-function canInAppStream(t){
- if(t&&t.localAudioId)return true;
- const p=providerForTrack(t);
- if(!p||p.inAppStreaming!==true||!t.url)return false;
- try{
-  const u=new URL(t.url);
-  return u.protocol==='https:'&&
-   (u.hostname==='archive.org'||u.hostname==='www.archive.org')&&
-   u.pathname.startsWith('/download/')&&/\.mp3$/i.test(u.pathname);
- }catch(e){return false;}
-}
+function canInAppStream(t){return !!(t&&t.localAudioId);}
 function canAutoSequence(t){const p=providerForTrack(t);return !!p&&p.internalPlayback===true&&p.automaticSequencing===true;}
 function canMixTracks(a,b){const pa=providerForTrack(a),pb=providerForTrack(b);return !!pa&&!!pb&&pa.internalPlayback===true&&pb.internalPlayback===true&&pa.mixing===true&&pb.mixing===true;}
 function canAnalyzeTrack(t){const p=providerForTrack(t);return !!p&&p.internalPlayback===true&&p.audioAnalysis===true;}
@@ -283,6 +273,8 @@ function renderDiscoveryLibrary(){
   const card=document.createElement('div');card.className='track';
   const title=document.createElement('div');title.className='track-title';title.textContent=items[0].show||id;
   const meta=document.createElement('div');meta.className='track-meta';meta.textContent=[items[0].artist,items[0].date,items[0].venue,items.length+' MP3 files'].filter(Boolean).join(' · ');
+  const rights=document.createElement('div');rights.className='track-meta';rights.textContent=items[0].rightsStatus||'Rights review required — open original source notes';
+  card.append(title,meta,rights);
   const page=document.createElement('a');page.href='https://archive.org/details/'+encodeURIComponent(id);page.target='_blank';page.rel='noopener noreferrer';page.textContent='Review concert details & recording notes';page.style.color='var(--gold)';page.style.display='inline-block';page.style.margin='8px 0';
   card.append(title,meta,page);
   items.forEach(t=>{const line=document.createElement('div');line.className='library-track';const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Download MP3 · '+t.title;link.style.color='var(--green)';line.append(link);card.append(line)});
@@ -389,6 +381,8 @@ async function inspectShow(item,artist){
   throw Error('Archive creator does not verify this artist.');
  }
 
+ const rightsText=[m.licenseurl,m.license,m.rights,m.description].filter(Boolean).map(v=>Array.isArray(v)?v.join(' '):String(v)).join(' ').slice(0,12000);
+ const rightsStatus=/non.?commercial|no commercial|commercial use prohibited/i.test(rightsText)?'Noncommercial restriction noted — confirm private-use conditions':rightsText?'Rights notes found — review original terms':'No clear rights statement found — review required';
  const files=(d.files||[])
  .filter(f=>
   /\.mp3$/i.test(f.name||'')&&
@@ -416,7 +410,10 @@ async function inspectShow(item,artist){
    seconds:seconds(f.length),
    mood:moodOf(title),
    energy:energyOf(title),
-   source:'Internet Archive Live Music Archive'
+   source:'Internet Archive Live Music Archive',
+   licenseUrl:safe(m.licenseurl||m.license||''),
+   rightsNotes:safe(m.rights||m.description||'').slice(0,4000),
+   rightsStatus
   };
  });
 }
@@ -630,7 +627,8 @@ function renderConcert(){
    .filter(Boolean).join(' · ');
 
   const b=document.createElement('button');
-  b.textContent='Play this track';
+  b.textContent=t.localAudioId?'Play local track':'Audio not saved locally';
+  b.disabled=!t.localAudioId;
   b.onclick=()=>playPosition(i);
 
   const cue=document.createElement('div');
@@ -644,7 +642,10 @@ function renderConcert(){
  const shows=new Set(queue.map(t=>t.identifier)).size;
  const artists=new Set(queue.map(t=>t.artist)).size;
 
- const list=$('setlist');
+ const playButton=$('play');
+ const allAudioLocal=queue.length>0&&queue.every(t=>!!t.localAudioId);
+ playButton.disabled=!allAudioLocal;
+ playButton.textContent=allAudioLocal?'Play Private Local Mix ▶':'Local Audio Required';
 
  $('description').textContent=queue.length+' tracks · approximately '+Math.round(total/60)+' minutes';
  const arc=queue.length>=4?'Opening → development → peak → cooldown':'A compact musical journey';
@@ -825,7 +826,6 @@ async function playPosition(i){
  if(!queue.length)return;
  position=Math.max(0,Math.min(i,queue.length-1));
  const t=queue[position];
- const provider=providerForTrack(t);
  $('nowPlaying').textContent=(position+1)+' of '+queue.length+' · '+t.title;
  if(t.localAudioId){
   try{
@@ -841,20 +841,11 @@ async function playPosition(i){
   }catch(e){$('playStatus').textContent='Could not play local audio: '+e.message}
   return;
  }
- if(!canInAppStream(t)){
-  player.pause();
-  player.removeAttribute('src');
-  player.load();
-  const label=provider?provider.label:'Original provider';
-  $('playStatus').textContent=label+' must be opened at its original source. This recording is not enabled for in-app streaming.';
-  openOriginalSource(t);
-  return;
- }
- player.src=t.url;
- $('playStatus').textContent=t.artist+' · '+t.show+' · Streaming from Internet Archive';
- player.play().catch(()=>
-  $('playStatus').textContent='Press Play on the audio player to start this recording.'
- );
+
+ player.pause();
+ player.removeAttribute('src');
+ player.load();
+ $('playStatus').textContent='This is a metadata-only source entry. JamFlow will not stream it from the Archive. To listen or mix it privately, first save an audio file locally in a way permitted by the recording terms.';
 }
 
 const continuousDJ={context:null,decks:[],active:0,queue:[],index:0,transitioning:false,raf:0,fadeSeconds:5,stopped:true,bridgeNodes:[]};
@@ -1002,7 +993,7 @@ $('play').onclick=async()=>{
   catch(e){continuousStatus('Could not play this concert: '+e.message)}
   finally{$('play').disabled=false}
  }else{
-  playPosition(0);
+  $('playStatus').textContent='Playback is local-only. This setlist contains source entries that are not saved as local audio on this device.';
  }
 };
 $('next').onclick=nextTrack;
