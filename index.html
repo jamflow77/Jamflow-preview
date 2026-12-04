@@ -35,7 +35,7 @@ button:disabled{opacity:.45}
 .track{padding:13px 0;border-bottom:1px solid var(--line)}
 .track:last-child{border:0}
 .track-title{font-weight:700;font-size:14px}
-.track-meta{font-size:12px;color:var(--muted);margin-top:3px}.dj-cue{font-size:12px;color:var(--gold);margin-top:7px;padding:7px 9px;background:#18241c;border-left:2px solid var(--gold);border-radius:0 7px 7px 0}.dj-engine-note{font-size:12px;color:var(--muted);line-height:1.55}.mixer-deck{background:#111a14;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.mixer-deck input{font-size:13px;padding:9px}.mixer-label{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}.mixer-range{display:flex;align-items:center;gap:10px}.mixer-range input{flex:1}.mixer-actions{display:flex;gap:8px;flex-wrap:wrap}.mixer-actions button{flex:1;min-width:120px}
+.track-meta{font-size:12px;color:var(--muted);margin-top:3px}.dj-cue{font-size:12px;color:var(--gold);margin-top:7px;padding:7px 9px;background:#18241c;border-left:2px solid var(--gold);border-radius:0 7px 7px 0}.dj-engine-note{font-size:12px;color:var(--muted);line-height:1.55}.bridge-option{display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:11px;background:#111a14;border:1px solid var(--line);border-radius:10px}.bridge-option input{width:auto;margin-top:4px;flex:0 0 auto}.bridge-option label{font-size:13px;font-weight:600;color:var(--muted);margin:0}.mixer-deck{background:#111a14;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.mixer-deck input{font-size:13px;padding:9px}.mixer-label{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700}.mixer-range{display:flex;align-items:center;gap:10px}.mixer-range input{flex:1}.mixer-actions{display:flex;gap:8px;flex-wrap:wrap}.mixer-actions button{flex:1;min-width:120px}
 .track button{margin-top:8px;padding:8px 12px}
 .hidden{display:none!important} .library-track{padding:10px 0;border-bottom:1px solid var(--line)} .library-track:last-child{border:0}
 #player{width:100%;margin-top:12px}
@@ -128,7 +128,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <button class="primary" id="playContinuous">Play as One Continuous Track ∞</button>
 <button id="stopContinuous" class="hidden">Stop Continuous Concert ■</button>
 <button id="another">Create Another ↻</button>
-<p id="continuousStatus" class="status">Your setlist can also play as one continuous concert, with automatic overlapping handoffs.</p>
+<p id="continuousStatus" class="status">Your setlist can also play as one continuous concert, with automatic overlapping handoffs.</p><div class="bridge-option"><input type="checkbox" id="instrumentalBridge"><label for="instrumentalBridge">Experimental instrumental bridge layer — add a softly synthesized chord based on the recordings’ detected pitch content during transitions. This is an early prototype, not yet realistic instrument imitation.</label></div>
 </div>
 </section>
 
@@ -972,20 +972,27 @@ function sampleTrackAudio(){
  let sum=0;
  for(let i=0;i<wave.length;i++){const v=(wave[i]-128)/128;sum+=v*v}
  const rms=Math.sqrt(sum/wave.length);
- let weighted=0,total=0;
- for(let i=1;i<freq.length;i++){weighted+=i*freq[i];total+=freq[i]}
+ let weighted=0,total=0;const pitchClasses=Array(12).fill(0);
+ for(let i=1;i<freq.length;i++){
+  weighted+=i*freq[i];total+=freq[i];
+  const hz=i*listeningAnalysis.context.sampleRate/a.analyser.fftSize;
+  if(hz>=55&&hz<=1400&&freq[i]>0){const midi=Math.round(69+12*Math.log2(hz/440));pitchClasses[((midi%12)+12)%12]+=freq[i]}
+ }
  const brightness=total?weighted/total/(freq.length-1):0;
- a.samples.push({rms,brightness});
+ a.samples.push({rms,brightness,pitchClasses});
  if(a.samples.length>=12)saveAudioProfile();
 }
 function saveAudioProfile(){
  const a=listeningAnalysis,track=a.track,samples=a.samples;
  if(!track||samples.length<4)return;
  const rms=samples.map(x=>x.rms),bright=samples.map(x=>x.brightness);
+ const pitchTotals=Array(12).fill(0);samples.forEach(x=>(x.pitchClasses||[]).forEach((v,i)=>pitchTotals[i]+=v));
+ const pitchOrder=pitchTotals.map((v,i)=>({pitchClass:i,weight:v})).sort((x,y)=>y.weight-x.weight);
+ const dominantPitchClasses=pitchOrder.slice(0,5).filter(x=>x.weight>0).map(x=>x.pitchClass);
  const avg=rms.reduce((x,y)=>x+y,0)/rms.length,spread=Math.max(...rms)-Math.min(...rms);
  const tone=bright.reduce((x,y)=>x+y,0)/bright.length;
  const measuredEnergy=Math.max(1,Math.min(10,Math.round(2+avg*34+spread*8)));
- track.audioProfile={samples:samples.length,averageRms:Number(avg.toFixed(4)),dynamicRange:Number(spread.toFixed(4)),brightness:Number(tone.toFixed(3)),measuredEnergy,analyzedAt:new Date().toISOString()};
+ track.audioProfile={samples:samples.length,averageRms:Number(avg.toFixed(4)),dynamicRange:Number(spread.toFixed(4)),brightness:Number(tone.toFixed(3)),measuredEnergy,dominantPitchClasses,analyzedAt:new Date().toISOString()};
  track.energy=measuredEnergy;track.brightness=Number(tone.toFixed(3));
  saveCache();updatePool();
  if($('localAudioStatus'))$('localAudioStatus').textContent='Audio analysis saved for '+track.title+'. Measured energy '+measuredEnergy+'/10.';
@@ -1028,7 +1035,7 @@ async function playPosition(i){
  );
 }
 
-const continuousDJ={context:null,decks:[],active:0,queue:[],index:0,transitioning:false,raf:0,fadeSeconds:5,stopped:true};
+const continuousDJ={context:null,decks:[],active:0,queue:[],index:0,transitioning:false,raf:0,fadeSeconds:5,stopped:true,bridgeNodes:[]};
 function continuousStatus(message){const el=$('continuousStatus');if(el)el.textContent=message}
 function makeContinuousDeck(){
  const audio=new Audio();audio.preload='auto';audio.playsInline=true;
@@ -1076,6 +1083,20 @@ async function prepareContinuousConcert(){
  $('playStatus').textContent='JamFlow continuous concert is playing. Songs flow automatically without separate play commands.';
  $('nowPlaying').textContent='Continuous concert · song 1 of '+continuousDJ.queue.length;
 }
+function playGeneratedInstrumentalBridge(previous,next,duration){
+ const d=continuousDJ,ctx=d.context;
+ if(!$('instrumentalBridge')?.checked||!previous?.audioProfile?.dominantPitchClasses?.length||!next?.audioProfile?.dominantPitchClasses?.length)return;
+ const left=previous.audioProfile.dominantPitchClasses,right=next.audioProfile.dominantPitchClasses;
+ const shared=left.filter(pc=>right.includes(pc)),root=(shared.length?shared:left)[0];
+ if(!Number.isInteger(root))return;
+ // Restrained synthesized triad: an early tonal connector, not a realistic band performance.
+ const notes=[60+root,64+root,67+root,48+root],master=ctx.createGain(),now=ctx.currentTime,span=Math.max(1,Math.min(6,duration||5));
+ master.gain.setValueAtTime(0,now);master.gain.linearRampToValueAtTime(.11,now+.8);master.gain.setValueAtTime(.11,now+Math.max(.85,span-.8));master.gain.linearRampToValueAtTime(0,now+span);master.connect(ctx.destination);
+ const nodes=[];
+ notes.forEach((midi,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=i===3?'sine':'triangle';osc.frequency.value=440*Math.pow(2,(midi-69)/12);gain.gain.value=i===3?.42:.2;osc.connect(gain);gain.connect(master);osc.start(now);osc.stop(now+span+.05);nodes.push(osc,gain)});
+ d.bridgeNodes.push(master,...nodes);
+ continuousStatus('Experimental tonal bridge · synthesized chord selected from detected shared pitch content.');
+}
 function beginContinuousTransition(){
  const d=continuousDJ;if(d.stopped||d.transitioning)return;
  const nextIndex=d.index+1;if(nextIndex>=d.queue.length){continuousStatus('Continuous concert complete.');d.stopped=true;$('stopContinuous').classList.add('hidden');return}
@@ -1083,6 +1104,7 @@ function beginContinuousTransition(){
  if(!newDeck.ready)return;
  d.transitioning=true;
  const ctx=d.context,start=ctx.currentTime,duration=Math.min(d.fadeSeconds,Math.max(1,oldDeck.audio.duration-oldDeck.audio.currentTime));
+ playGeneratedInstrumentalBridge(d.queue[d.index],d.queue[nextIndex],duration);
  newDeck.audio.currentTime=0;
  newDeck.gain.gain.cancelScheduledValues(start);newDeck.gain.gain.setValueAtTime(0,start);
  newDeck.audio.play().then(()=>{
@@ -1118,6 +1140,7 @@ function stopContinuousConcert(){
  const d=continuousDJ;d.stopped=true;d.transitioning=false;
  if(d.raf)cancelAnimationFrame(d.raf);
  d.decks.forEach(deck=>{deck.audio.pause();deck.gain.gain.setValueAtTime(0,d.context.currentTime)});
+ d.bridgeNodes.forEach(node=>{try{if(node.stop)node.stop()}catch(e){}});d.bridgeNodes=[];
  $('stopContinuous').classList.add('hidden');continuousStatus('Continuous concert stopped.');
 }
 setInterval(monitorContinuousConcert,200);
