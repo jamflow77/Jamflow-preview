@@ -449,7 +449,7 @@ window.addEventListener('pagehide',()=>{
 
 
 const SOURCE_PROVIDERS=Object.freeze({
- internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,inAppStreaming:true,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''},
+ internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,inAppStreaming:false,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''},
  phish_in:{label:'Phish.in',metadataDiscovery:true,inAppStreaming:false,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'personal_noncommercial_pending_review',sourcePage:()=> 'https://phish.in/'}
 });
 function providerIdForTrack(t){
@@ -458,9 +458,10 @@ function providerIdForTrack(t){
  return 'internet_archive_live_music_archive';
 }
 function providerForTrack(t){return SOURCE_PROVIDERS[providerIdForTrack(t)]||null;}
-// Internet Archive Live Music Archive recordings may be streamed in-app only
-// while JamFlow is a free, noncommercial service. Revisit before any paid,
-// ad-supported, or otherwise commercial launch; do not enable mixing/derivatives.
+// In-app streaming of Internet Archive Live Music Archive recordings is
+// temporarily disabled pending written permission and rights review. Discovery
+// remains available; playback opens the original Archive source. Do not enable
+// in-app streaming, mixing, or derivatives until authorization is confirmed.
 function canInAppStream(t){
  const p=providerForTrack(t);
  if(!p||p.inAppStreaming!==true||!t.url)return false;
