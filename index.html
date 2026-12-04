@@ -75,7 +75,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 
 <div class="field">
 <label for="artists">Artists</label>
-<select id="artists"><option value="Grateful Dead, Phish" selected>Grateful Dead + Phish (Phish opens externally)</option><option value="Grateful Dead">Grateful Dead</option><option value="Phish">Phish (external catalog)</option></select>
+<select id="artists"><option value="Grateful Dead" selected>Grateful Dead</option></select>
 </div>
 
 <div class="field">
@@ -110,7 +110,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <input id="energy" type="range" min="1" max="10" value="7">
 </div>
 
-<button class="primary" id="build" style="width:100%">Discover &amp; Build My Concert ♪</button>
+<button class="primary" id="build" style="width:100%">Discover Live Concerts ♪</button>
 <p id="status" class="status">Ready to discover live performances.</p>
 </section>
 
@@ -121,7 +121,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <div id="description" class="intro"></div>
 <div id="summary" class="summary"></div>
 <h3>Your Setlist</h3>
-<p class="small">The DJ uses audio files imported into your local library on this device.</p>
+<p class="small">The DJ can play audio previously saved on this device. New discovery results are provided as original-source download links.</p>
 <div id="setlist"></div>
 <div class="buttons">
 <button class="primary" id="play">Play Concert ▶</button>
@@ -137,8 +137,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <section class="panel">
 <div class="eyebrow">Concert discovery</div>
 <h2>Your Local Recording Pool</h2>
-<p class="intro">Concert discovery stores show details and source links. The DJ uses only audio files you have imported and stored locally with permission.</p>
-<div id="poolStatus" class="library-status">Checking saved recordings…</div>
+<p class="intro">Find Grateful Dead live recordings with downloadable MP3 files on Internet Archive. Review each concert's recording notes and permissions before downloading or using a recording.</p>
+<div id="poolStatus" class="library-status">Checking saved recordings…</div><div id="discoveryResults"></div>
 <div class="buttons">
 <button id="discoverMore">Discover More Concerts +</button>
 <button id="backup">Export Recording Backup</button>
@@ -147,32 +147,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <input id="restoreFile" type="file" accept="application/json,.json">
 </section>
 
-<section class="panel" id="localAudioLibrary">
-<div class="eyebrow">Personal music library</div><h2>Import Authorized Concert Audio</h2>
-<p class="intro">Import audio files you have the right to keep and use. Files are stored in this browser on this device, not uploaded to JamFlow or shared with anyone.</p>
-<div class="field"><label for="localArtist">Artist</label><select id="localArtist"><option>Grateful Dead</option><option>Phish</option><option>Other</option></select></div>
-<div class="field"><label for="localTitle">Track title</label><input id="localTitle" placeholder="e.g. Scarlet Begonias"></div>
-<div class="field"><label for="localShow">Concert / show identifier</label><input id="localShow" placeholder="e.g. Cornell 5/8/77"></div>
-<div class="field"><label for="localDate">Concert date</label><input id="localDate" type="date"></div>
-<div class="field"><label for="localVenue">Venue</label><input id="localVenue" placeholder="Venue name (optional)"></div>
-<div class="field"><label for="localFile">Audio file</label><input id="localFile" type="file" accept="audio/*"></div>
-<div class="consent-row"><input id="localRights" type="checkbox"><label for="localRights">I confirm I am authorized to download or possess this audio and to use it for my own personal playback and DJ experimentation.</label></div>
-<div class="buttons"><button class="primary" id="importLocalAudio">Import to My Library</button></div>
-<p id="localAudioStatus" class="status">No audio imported yet.</p><div id="localAudioList"></div>
-</section>
-<section class="panel" id="phishBrowser">
-<div class="eyebrow">External concert source</div>
-<h2>Find Phish Concerts</h2>
-<p class="intro">Browse Phish shows and setlists on Phish.in. Audio stays on Phish.in; JamFlow does not download or store these recordings.</p>
-<div class="field"><label for="phishYear">Browse by year</label>
-<select id="phishYear">
-<option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option><option value="2023">2023</option><option value="2022">2022</option><option value="2021">2021</option><option value="2020">2020</option><option value="2019">2019</option><option value="2018">2018</option><option value="2017">2017</option><option value="2016">2016</option><option value="2015">2015</option><option value="2014">2014</option><option value="2013">2013</option><option value="2012">2012</option><option value="2011">2011</option><option value="2010">2010</option><option value="2009">2009</option><option value="2004">2004</option><option value="2003">2003</option><option value="2002">2002</option><option value="2000">2000</option><option value="1999">1999</option><option value="1998">1998</option><option value="1997" selected>1997</option><option value="1996">1996</option><option value="1995">1995</option><option value="1994">1994</option><option value="1993">1993</option><option value="1992">1992</option><option value="1991">1991</option><option value="1990">1990</option><option value="1989">1989</option><option value="1988">1988</option><option value="1987">1987</option><option value="1986">1986</option><option value="1985">1985</option><option value="1984">1984</option><option value="1983">1983</option>
-</select></div>
-<div class="buttons"><button type="button" class="primary" id="openPhishYear">Browse This Year</button><button type="button" id="openPhishTop">Top Phish Shows</button></div>
-<div class="field"><label for="phishSearch">Search Phish concerts or songs</label><input id="phishSearch" type="search" placeholder="e.g. 1997 Hampton, Tweezer, Ventura"></div>
-<button type="button" id="searchPhishWeb" style="width:100%">Search Phish.in Concert Pages</button>
-<p class="warning">This opens Phish.in in a new tab for show details and playback. Public access to a recording does not automatically grant JamFlow permission to rehost, remix, or redistribute it. Internal Phish playback will wait for clear authorization.</p>
-</section>
+
+
 
 <section class="panel">
 <div class="eyebrow">The music</div>
@@ -203,18 +179,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <section class="panel">
 <div class="eyebrow">The JamFlow engine</div>
 <h2>About JamFlow</h2>
-<p class="intro">JamFlow is currently a personal development project. Concert discovery and recording metadata are saved in this browser; audio downloads will be added only when the source terms permit them.</p>
+<p class="intro">JamFlow discovers recordings and links to files hosted by their original providers. Downloads remain on the provider site; JamFlow does not rehost or redistribute concert audio.</p>
 <p class="warning">Grateful Dead discovery currently uses Internet Archive metadata. Phish discovery opens Phish.in directly. A provider's public catalog does not by itself authorize JamFlow to remix, rehost, or redistribute its recordings; internal playback is enabled only where the relevant permissions allow it.</p>
 <p class="small">The DJ now builds an intentional energy arc and scores each transition using available track metadata. These are arrangement decisions, not claims of waveform analysis or audible mixing. Audio-based beat/key matching and crossfading require an authorized audio test source.</p>
 </section>
 
-<section class="panel" id="sourcePermissions">
-<div class="eyebrow">Provider permissions</div><h2>Where JamFlow can play</h2>
-<p class="intro">JamFlow checks each provider's permissions before using a recording inside its DJ. A public recording or API does not automatically authorize JamFlow to stream, sequence, remix, or redistribute it.</p>
-<div class="provider-row"><strong>Internet Archive · Live Music Archive</strong><span class="provider-status">External player only</span><p class="small">Concert discovery and metadata links are available. The Live Music Archive states that recordings are strictly noncommercial. JamFlow currently uses its catalog for discovery only and opens the original Archive page.</p></div>
-<div class="provider-row"><strong>Phish.in</strong><span class="provider-status">External player only</span><p class="small">Browse Phish shows on Phish.in. JamFlow does not download or store Phish audio. Any future download or audio use requires clear authorization.</p></div>
-<p class="small">JamFlow checks internal playback, automatic sequencing, audio analysis, and mixing as separate permissions. At present, neither source is enabled for any of those internal audio capabilities.</p>
-</section>
+
+
+<section class="panel" id="sourcePermissions"><div class="eyebrow">Provider permissions</div><h2>Original-source downloads</h2><p class="intro">JamFlow finds public MP3 file entries and links directly to the original Archive download. Review each concert's recording notes and rights information before downloading or using a recording.</p><p class="warning">Internet Archive Live Music Archive recordings are generally offered for noncommercial circulation subject to uploader and rights-holder conditions. Public availability is not blanket permission. JamFlow does not rehost, redistribute, or automatically remix these recordings.</p></section>
 
 <footer>JamFlow · AI Concert DJ · Live Music Discovery</footer>
 </main>
@@ -338,21 +310,9 @@ window.addEventListener('pagehide',()=>{
 });
 
 
-const SOURCE_PROVIDERS=Object.freeze({
- internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,inAppStreaming:false,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''},
- phish_in:{label:'Phish.in',metadataDiscovery:true,inAppStreaming:false,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'personal_noncommercial_pending_review',sourcePage:()=> 'https://phish.in/'}
-});
-function providerIdForTrack(t){
- if(t.localAudioId)return 'user_authorized_local';
- if(t.providerId&&SOURCE_PROVIDERS[t.providerId])return t.providerId;
- if(normalizeArtist(t.artist)==='phish'||/phish\.in/i.test(String(t.source||'')+' '+String(t.url||'')))return 'phish_in';
- return 'internet_archive_live_music_archive';
-}
+const SOURCE_PROVIDERS=Object.freeze({internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,inAppStreaming:false,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''}});
+function providerIdForTrack(t){if(t.localAudioId)return 'user_authorized_local';if(t.providerId&&SOURCE_PROVIDERS[t.providerId])return t.providerId;return 'internet_archive_live_music_archive';}
 function providerForTrack(t){return SOURCE_PROVIDERS[providerIdForTrack(t)]||null;}
-// In-app streaming of Internet Archive Live Music Archive recordings is
-// temporarily disabled pending written permission and rights review. Discovery
-// remains available; playback opens the original Archive source. Do not enable
-// in-app streaming, mixing, or derivatives until authorization is confirmed.
 function canInAppStream(t){
  if(t&&t.localAudioId)return true;
  const p=providerForTrack(t);
@@ -428,10 +388,23 @@ function showCount(){
 
 function updatePool(){
  const localCount=tracks.filter(t=>t.localAudioId).length;
- $('poolStatus').textContent=tracks.length+' track records from '+showCount()+
- ' different concerts are saved on this device. '+localCount+' audio files are stored locally in this browser.';
+ $('poolStatus').textContent=tracks.length+' downloadable MP3 entries from '+showCount()+' concerts are saved in this browser. '+localCount+' previously saved audio files remain on this device.';
 }
-
+function renderDiscoveryLibrary(){
+ const host=$('discoveryResults');if(!host)return;host.replaceChildren();
+ const groups=new Map();
+ tracks.filter(t=>t.identifier&&t.filename&&t.url).forEach(t=>{if(!groups.has(t.identifier))groups.set(t.identifier,[]);groups.get(t.identifier).push(t)});
+ if(!groups.size){host.textContent='No concerts discovered yet. Tap Discover More Concerts to search the Live Music Archive.';return;}
+ [...groups.entries()].sort((a,b)=>String(b[1][0].date||'').localeCompare(String(a[1][0].date||''))).forEach(([id,items])=>{
+  const card=document.createElement('div');card.className='track';
+  const title=document.createElement('div');title.className='track-title';title.textContent=items[0].show||id;
+  const meta=document.createElement('div');meta.className='track-meta';meta.textContent=[items[0].artist,items[0].date,items[0].venue,items.length+' MP3 files'].filter(Boolean).join(' · ');
+  const page=document.createElement('a');page.href='https://archive.org/details/'+encodeURIComponent(id);page.target='_blank';page.rel='noopener noreferrer';page.textContent='Review concert details & recording notes';page.style.color='var(--gold)';page.style.display='inline-block';page.style.margin='8px 0';
+  card.append(title,meta,page);
+  items.forEach(t=>{const line=document.createElement('div');line.className='library-track';const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Download MP3 · '+t.title;link.style.color='var(--green)';line.append(link);card.append(line)});
+  host.append(card);
+ });
+}
 function recordingKey(t){
  return String(t.identifier||'')+'/'+
  String(t.filename||t.url||t.title||'');
@@ -901,44 +874,7 @@ async function deleteLocalAudio(id){
   tx.onerror=()=>{db.close();reject(tx.error||Error('Could not delete local audio.'))};
  });
 }
-function renderLocalAudioLibrary(){
- const host=$('localAudioList');if(!host)return;host.replaceChildren();
- const local=tracks.filter(t=>t.localAudioId);
- if(!local.length){host.textContent='Your locally stored audio files will appear here.';return;}
- local.forEach(t=>{
-  const row=document.createElement('div');row.className='local-audio-item';
-  const name=document.createElement('strong');name.textContent=t.title;
-  const meta=document.createElement('div');meta.className='small';meta.textContent=[t.artist,t.show,t.date,t.venue,t.localFileName].filter(Boolean).join(' · ');
-  const play=document.createElement('button');play.textContent=t.audioProfile?'Play · analyzed':'Play & Analyze';play.onclick=()=>{queue=[t];playPosition(0)};
-  const remove=document.createElement('button');remove.textContent='Remove';remove.style.marginLeft='8px';remove.onclick=async()=>{
-   if(!confirm('Remove this audio file from this device?'))return;
-   try{await deleteLocalAudio(t.localAudioId);tracks=tracks.filter(x=>x.localAudioId!==t.localAudioId);saveCache();renderLocalAudioLibrary();updatePool();$('localAudioStatus').textContent='Audio removed.'}
-   catch(e){$('localAudioStatus').textContent=e.message}
-  };
-  const intelligence=document.createElement('div');intelligence.className='small';intelligence.textContent=t.audioProfile?'Measured energy '+t.audioProfile.measuredEnergy+'/10 · brightness '+Math.round(t.audioProfile.brightness*100)+'% · '+t.audioProfile.samples+' samples':'Not analyzed yet · play this recording for at least 30 seconds to build its audio profile.';
-  row.append(name,meta,intelligence,play,remove);host.append(row);
- });
-}
-function newLocalAudioId(){return 'local-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9)}
-$('importLocalAudio').onclick=async()=>{
- const file=$('localFile').files&&$('localFile').files[0],artist=$('localArtist').value;
- const title=safe($('localTitle').value),show=safe($('localShow').value);
- if(!file){$('localAudioStatus').textContent='Choose an audio file first.';return;}
- if(!title||!show){$('localAudioStatus').textContent='Enter the track title and concert/show identifier.';return;}
- if(!$('localRights').checked){$('localAudioStatus').textContent='Confirm you are authorized to use this audio before importing.';return;}
- if(!file.type.startsWith('audio/')&&!/\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i.test(file.name)){$('localAudioStatus').textContent='That file does not appear to be audio.';return;}
- const id=newLocalAudioId(),track={identifier:id,filename:file.name,title,artist,show,date:$('localDate').value||'',venue:safe($('localVenue').value),seconds:480,mood:moodOf(title),energy:energyOf(title),localAudioId:id,localFileName:file.name,providerId:'user_authorized_local',permissionBasis:'user_confirmed_personal_use',source:'User-imported local audio'};
- try{
-  $('importLocalAudio').disabled=true;$('localAudioStatus').textContent='Saving audio on this device…';
-  await saveLocalAudio({id,blob:file,name:file.name,type:file.type,size:file.size,addedAt:new Date().toISOString()});
-  tracks.push(track);
-  if(!saveCache()){tracks=tracks.filter(t=>t.localAudioId!==id);await deleteLocalAudio(id);throw Error('Recording details could not be saved; import rolled back.');}
-  renderLocalAudioLibrary();updatePool();$('localAudioStatus').textContent='Imported '+file.name+'. It is stored locally and available to the DJ.';
-  $('localTitle').value='';$('localShow').value='';$('localDate').value='';$('localVenue').value='';$('localFile').value='';$('localRights').checked=false;
- }catch(e){$('localAudioStatus').textContent='Import failed: '+e.message}
- finally{$('importLocalAudio').disabled=false}
-};
-let activeLocalObjectUrl='';
+'';
 const listeningAnalysis={context:null,source:null,analyser:null,lastSample:0,samples:[],track:null};
 async function startTrackAnalysis(track){
  try{
@@ -1179,7 +1115,7 @@ $('searchPhishWeb').onclick=()=>{
  window.open(url,'_blank','noopener,noreferrer');
 };
 
-$('build').onclick=()=>buildConcert(false);
+$('build').onclick=()=>discoverMore().then(r=>{renderDiscoveryLibrary();status('Discovery finished. Added '+r.added+' downloadable MP3 entries. '+(r.errors.join(' ')||'Review source notes and rights information before use.'));}).catch(e=>status('Discovery error: '+e.message));
 $('another').onclick=()=>buildConcert(true);
 $('play').onclick=()=>playPosition(0);
 $('next').onclick=nextTrack;
@@ -1270,7 +1206,7 @@ $('restoreFile').onchange=async e=>{
 };
 
 updatePool();
-renderLocalAudioLibrary();
+renderDiscoveryLibrary();
 if(tracks.length)status('Welcome back. '+tracks.length+' recording entries are ready.');
 </script>
 
