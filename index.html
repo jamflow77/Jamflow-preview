@@ -365,8 +365,8 @@ function showCount(){
 
 function updatePool(){
  $('poolStatus').textContent=tracks.length+
- ' recording files from '+showCount()+
- ' different concerts are saved on this device.';
+ ' track records from '+showCount()+
+ ' different concerts are saved on this device. Audio remains with the source provider.';
 }
 
 function recordingKey(t){
@@ -700,6 +700,7 @@ function currentPool(){
  const names=artistsSelected();
  return tracks.filter(t=>
   names.includes(t.artist)&&
+  normalizeArtist(t.artist)!=='phish'&&
   (isCoreArtist(t.artist)||t.verifiedArtist===true)
  );
 }
@@ -719,7 +720,7 @@ async function buildConcert(isRemix){
     status('Loading the community recording pool for your DJ…');
     const shared=await window.jamflowGetSharedPool(artistsSelected());
     const combined=new Map(pool.map(t=>[recordingKey(t),t]));
-    shared.forEach(t=>{if(t.verifiedArtist===true&&!combined.has(recordingKey(t)))combined.set(recordingKey(t),t)});
+    shared.forEach(t=>{if(t.verifiedArtist===true&&normalizeArtist(t.artist)!=='phish'&&!combined.has(recordingKey(t)))combined.set(recordingKey(t),t)});
     pool=[...combined.values()];
    }catch(sharedError){
     status('Using this device’s saved recordings; shared catalog refresh failed: '+sharedError.message);
