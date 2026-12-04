@@ -120,9 +120,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <h2>JamFlow Original Set</h2>
 <div id="description" class="intro"></div>
 <div id="summary" class="summary"></div>
-<h3>Your Setlist</h3>
-<p class="small">Press Play Concert. JamFlow manages the transitions automatically when authorized audio is available on this device. New discoveries link to their original download sources.</p>
-<div id="setlist"></div>
+<div class="buttons">
+<button id="toggleSetlist" type="button">View track list</button>
+</div>
+<div id="setlist" class="hidden"></div>
 <div class="buttons">
 <button class="primary" id="play">Play Concert ▶</button>
 <button id="stopContinuous" class="hidden">Stop Concert ■</button>
@@ -633,6 +634,16 @@ function renderConcert(){
  const total=queue.reduce((s,t)=>s+(t.seconds||480),0);
  const shows=new Set(queue.map(t=>t.identifier)).size;
  const artists=new Set(queue.map(t=>t.artist)).size;
+
+ const list=$('setlist');
+ const toggle=$('toggleSetlist');
+ list.classList.add('hidden');
+ toggle.textContent='View track list ('+queue.length+' tracks)';
+ toggle.onclick=()=>{
+  const opening=list.classList.contains('hidden');
+  list.classList.toggle('hidden',!opening);
+  toggle.textContent=(opening?'Hide track list':'View track list')+' ('+queue.length+' tracks)';
+ };
 
  $('description').textContent=queue.length+' tracks · approximately '+Math.round(total/60)+' minutes';
  const arc=queue.length>=4?'Opening → development → peak → cooldown':'A compact musical journey';
