@@ -35,7 +35,7 @@ button:disabled{opacity:.45}
 .track{padding:13px 0;border-bottom:1px solid var(--line)}
 .track:last-child{border:0}
 .track-title{font-weight:700;font-size:14px}
-.track-meta{font-size:12px;color:var(--muted);margin-top:3px}
+.track-meta{font-size:12px;color:var(--muted);margin-top:3px}.dj-cue{font-size:12px;color:var(--gold);margin-top:7px;padding:7px 9px;background:#18241c;border-left:2px solid var(--gold);border-radius:0 7px 7px 0}.dj-engine-note{font-size:12px;color:var(--muted);line-height:1.55}
 .track button{margin-top:8px;padding:8px 12px}
 .hidden{display:none!important}body.app-locked main>section:not(#membership),body.app-locked footer{display:none!important} .library-track{padding:10px 0;border-bottom:1px solid var(--line)} .library-track:last-child{border:0}
 #player{width:100%;margin-top:12px}
@@ -302,7 +302,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <h2>About JamFlow</h2>
 <p class="intro">JamFlow keeps concert metadata and source links while audio remains on the original provider.</p>
 <p class="warning">Grateful Dead discovery currently uses Internet Archive metadata. Phish discovery opens Phish.in directly. A provider's public catalog does not by itself authorize JamFlow to remix, rehost, or redistribute its recordings; internal playback is enabled only where the relevant permissions allow it.</p>
-<p class="small">Mood and energy are estimates from track names and metadata. True audio analysis, crossfading and beat/key-matched transitions remain future upgrades.</p>
+<p class="small">The DJ now builds an intentional energy arc and scores each transition using available track metadata. These are arrangement decisions, not claims of waveform analysis or audible mixing. Audio-based beat/key matching and crossfading require an authorized audio test source.</p>
 </section>
 
 <section class="panel" id="sourcePermissions">
@@ -617,10 +617,38 @@ function shuffle(a){
 
 function phaseEnergy(i,n,target){
  const p=n<=1?0:i/(n-1);
- if(p<.2)return Math.max(2,target-2);
- if(p<.5)return target;
- if(p<.8)return Math.min(10,target+1);
+ // A deliberate concert arc: welcome, develop, peak, then release.
+ if(p<.16)return Math.max(2,target-2);
+ if(p<.48)return Math.max(2,target-1);
+ if(p<.70)return target;
+ if(p<.86)return Math.min(10,target+2);
  return Math.max(1,target-3);
+}
+
+function transitionCompatibility(previous,candidate){
+ if(!previous)return 0;
+ let score=0;
+ const energyGap=Math.abs((Number(previous.energy)||5)-(Number(candidate.energy)||5));
+ score+=Math.max(-5,5-energyGap*1.25);
+ if(previous.mood===candidate.mood)score+=2.5;
+ const related={funky:['bluesy','energetic'],bluesy:['funky','soulful'],spacey:['dark','melodic'],dark:['spacey','energetic'],melodic:['journey','bluesy'],energetic:['funky','dark'],journey:['melodic','bluesy']};
+ if((related[previous.mood]||[]).includes(candidate.mood))score+=1.5;
+ if(previous.artist===candidate.artist)score+=1;
+ if(previous.identifier===candidate.identifier)score-=4;
+ if(canonical(previous.title)===canonical(candidate.title))score-=1.5;
+ return score;
+}
+
+function transitionCue(previous,current,index,total){
+ if(index===0)return 'Opening: establish the concert’s musical direction';
+ const energyGap=(Number(current.energy)||5)-(Number(previous.energy)||5);
+ let move=energyGap>=2?'Raise the intensity':energyGap<=-2?'Let the energy breathe':'Maintain the groove';
+ if(previous.mood!==current.mood)move+=' · shift from '+(previous.mood||'open')+' to '+(current.mood||'open');
+ else move+=' · stay in the '+(current.mood||'open')+' pocket';
+ if(previous.identifier===current.identifier)move+=' · same concert, preserve continuity';
+ else move+=' · change concert/performance';
+ if(index>=total-2)move+=' · begin resolving the journey';
+ return move;
 }
 
 function canonical(s){
@@ -666,13 +694,15 @@ function chooseTracks(pool,settings){
    const sameShow=prev&&prev.identifier===t.identifier;
    let score=10-Math.abs((Number(t.energy)||5)-desired)*2;
 
-   if(sameShow)score-=6;
-   if(prev&&prev.artist!==t.artist)score+=2;
-   if(settings.mood==='funky'&&t.mood==='funky')score+=8;
+   // Score the handoff as well as the track's role in the overall concert arc.
+   score+=transitionCompatibility(prev,t);
+   if(sameShow)score-=2;
+   if(settings.mood==='funky'&&t.mood==='funky')score+=5;
    score-=(showCounts.get(t.identifier)||0)*1.5;
 
-   if(chosen.some(x=>canonical(x.title)===canonical(t.title)))score-=.5;
-   score+=Math.random()*2;
+   // Different live performances of a song remain eligible; exact recordings never repeat.
+   if(chosen.some(x=>canonical(x.title)===canonical(t.title)))score-=1.25;
+   score+=Math.random()*0.8;
 
    if(score>bestScore){bestScore=score;best=t}
   }
@@ -715,7 +745,10 @@ function renderConcert(){
   save.disabled=!shared;
   save.onclick=()=>window.jamflowSavePersonalRecording&&window.jamflowSavePersonalRecording(shared);
 
-  row.append(title,meta,b,save);
+  const cue=document.createElement('div');
+  cue.className='dj-cue';
+  cue.textContent='DJ direction: '+transitionCue(queue[i-1]||null,t,i,queue.length);
+  row.append(title,meta,cue,b,save);
   host.append(row);
  });
 
@@ -724,8 +757,9 @@ function renderConcert(){
  const artists=new Set(queue.map(t=>t.artist)).size;
 
  $('description').textContent=queue.length+' tracks · approximately '+Math.round(total/60)+' minutes';
+ const arc=queue.length>=4?'Opening → development → peak → cooldown':'A compact musical journey';
  $('summary').textContent='This set draws from '+shows+' different concerts and '+artists+
- ' artists. Different live performances of the same song are allowed.';
+ ' artists. '+arc+'. The DJ selected each next track using energy, style, performance variety, and transition compatibility. Different live performances of the same song are allowed.';
  $('concert').classList.remove('hidden');
 }
 
@@ -805,7 +839,7 @@ async function buildConcert(isRemix){
 
   if(isRemix){
    $('nowPlaying').textContent='New concert ready.';
-   $('playStatus').textContent='Your new setlist is ready. Press Play Concert to open the first original source.';
+   $('playStatus').textContent='Your new setlist is ready. The setlist includes a metadata-based DJ transition plan. Press Play Concert to open the first original source.';
    status('New concert created. Source playback follows each provider’s permissions.');
   }else{
    $('nowPlaying').textContent='New concert ready.';
