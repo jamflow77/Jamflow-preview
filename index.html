@@ -310,7 +310,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <p class="intro">JamFlow checks each provider's permissions before using a recording inside its DJ. A public recording or API does not automatically authorize JamFlow to stream, sequence, remix, or redistribute it.</p>
 <div class="provider-row"><strong>Internet Archive · Live Music Archive</strong><span class="provider-status">External player only</span><p class="small">Concert discovery and metadata links are available. The Live Music Archive states that recordings are strictly noncommercial, including further distribution. JamFlow opens the original Archive page rather than playing these files inside the member DJ.</p></div>
 <div class="provider-row"><strong>Phish.in</strong><span class="provider-status">External player only</span><p class="small">Browse Phish shows on Phish.in. JamFlow does not import Phish audio or include it in the shared DJ pool. Internal streaming and mixing require clear authorization.</p></div>
-<p class="small">A provider can be enabled for internal playback, automatic sequencing, and mixing independently—but only after applicable permissions are documented and reviewed.</p>
+<p class="small">JamFlow checks internal playback, automatic sequencing, audio analysis, and mixing as separate permissions. At present, neither source is enabled for any of those internal audio capabilities.</p>
 </section>
 
 <footer>JamFlow · AI Concert DJ · Live Music Discovery</footer>
@@ -323,8 +323,8 @@ const $=id=>document.getElementById(id);
 const player=$('player');
 
 const SOURCE_PROVIDERS=Object.freeze({
- internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,internalPlayback:false,automaticSequencing:false,mixing:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''},
- phish_in:{label:'Phish.in',metadataDiscovery:true,internalPlayback:false,automaticSequencing:false,mixing:false,policy:'personal_noncommercial_pending_review',sourcePage:()=> 'https://phish.in/'}
+ internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''},
+ phish_in:{label:'Phish.in',metadataDiscovery:true,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'personal_noncommercial_pending_review',sourcePage:()=> 'https://phish.in/'}
 });
 function providerIdForTrack(t){
  if(t.providerId&&SOURCE_PROVIDERS[t.providerId])return t.providerId;
@@ -333,6 +333,8 @@ function providerIdForTrack(t){
 }
 function providerForTrack(t){return SOURCE_PROVIDERS[providerIdForTrack(t)]||null;}
 function canAutoSequence(t){const p=providerForTrack(t);return !!p&&p.internalPlayback===true&&p.automaticSequencing===true;}
+function canMixTracks(a,b){const pa=providerForTrack(a),pb=providerForTrack(b);return !!pa&&!!pb&&pa.internalPlayback===true&&pb.internalPlayback===true&&pa.mixing===true&&pb.mixing===true;}
+function canAnalyzeTrack(t){const p=providerForTrack(t);return !!p&&p.internalPlayback===true&&p.audioAnalysis===true;}
 function openOriginalSource(t){
  const p=providerForTrack(t);
  const url=(p&&p.sourcePage?p.sourcePage(t):'')||t.sourcePageUrl||t.providerPageUrl||'';
@@ -802,8 +804,9 @@ async function buildConcert(isRemix){
   renderConcert();
 
   if(isRemix){
-   playPosition(0);
-   status('New concert created. Starting the new setlist.');
+   $('nowPlaying').textContent='New concert ready.';
+   $('playStatus').textContent='Your new setlist is ready. Press Play Concert to open the first original source.';
+   status('New concert created. Source playback follows each provider’s permissions.');
   }else{
    $('nowPlaying').textContent='New concert ready.';
    $('playStatus').textContent='Press Play Concert to begin.';
