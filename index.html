@@ -74,7 +74,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 
 <div class="field">
 <label for="artists">Artists</label>
-<select id="artists"><option value="Grateful Dead, Phish" selected>Grateful Dead + Phish</option><option value="Grateful Dead">Grateful Dead</option><option value="Phish">Phish</option></select>
+<select id="artists"><option value="Grateful Dead, Phish" selected>Grateful Dead + Phish (Phish opens externally)</option><option value="Grateful Dead">Grateful Dead</option><option value="Phish">Phish (external catalog)</option></select>
 </div>
 
 <div class="field">
@@ -215,9 +215,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <p class="member-note">Aggregated membership and opted-in listening statistics.</p>
 <hr class="member-divider">
 <h3>Automatic shared concert discovery</h3>
-<p class="member-note">JamFlow automatically checks the Internet Archive for verified Grateful Dead concerts and adds new public MP3 recordings to the shared catalog. Phish discovery will use Phish.in once its API key is connected.</p>
+<p class="member-note">JamFlow discovers Grateful Dead catalog metadata from Internet Archive. Phish concerts are currently browsed on Phish.in through external links; no Phish audio is imported into JamFlow. The catalog stores recording details and provider URLs, not audio files.</p>
 <button class="primary" id="runSharedDiscovery">Discover New Concerts Now</button>
-<p class="member-note" id="sharedDiscoveryStatus" aria-live="polite">Grateful Dead discovery runs automatically every 30 minutes. Phish.in connection is still needed for Phish.</p>
+<p class="member-note" id="sharedDiscoveryStatus" aria-live="polite">Grateful Dead discovery runs automatically every 30 minutes. Phish concerts open on Phish.in; internal Phish playback awaits permission.</p>
 <div class="member-grid">
 <div class="member-stat"><strong id="dashMembers">—</strong><span>Total members</span></div>
 <div class="member-stat"><strong id="dashReferrals">—</strong><span>Direct founder referrals</span></div>
@@ -259,7 +259,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <section class="panel">
 <div class="eyebrow">Concert discovery</div>
 <h2>Your Recording Pool</h2>
-<p class="intro">This device keeps a local cache; the shared catalog is available to every approved member.</p>
+<p class="intro">JamFlow stores concert details and source links, not audio files. Playback stays with the original provider whenever its terms permit it.</p>
 <div id="poolStatus" class="library-status">Checking saved recordings…</div>
 <div class="buttons">
 <button id="discoverMore">Discover More Concerts +</button>
@@ -267,6 +267,20 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 </div>
 <label for="restoreFile" class="small">Restore a previous JamFlow backup</label>
 <input id="restoreFile" type="file" accept="application/json,.json">
+</section>
+
+<section class="panel" id="phishBrowser">
+<div class="eyebrow">External concert source</div>
+<h2>Find Phish Concerts</h2>
+<p class="intro">Browse Phish shows and setlists on Phish.in. Audio stays on Phish.in; JamFlow does not download or store these recordings.</p>
+<div class="field"><label for="phishYear">Browse by year</label>
+<select id="phishYear">
+<option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option><option value="2023">2023</option><option value="2022">2022</option><option value="2021">2021</option><option value="2020">2020</option><option value="2019">2019</option><option value="2018">2018</option><option value="2017">2017</option><option value="2016">2016</option><option value="2015">2015</option><option value="2014">2014</option><option value="2013">2013</option><option value="2012">2012</option><option value="2011">2011</option><option value="2010">2010</option><option value="2009">2009</option><option value="2004">2004</option><option value="2003">2003</option><option value="2002">2002</option><option value="2000">2000</option><option value="1999">1999</option><option value="1998">1998</option><option value="1997" selected>1997</option><option value="1996">1996</option><option value="1995">1995</option><option value="1994">1994</option><option value="1993">1993</option><option value="1992">1992</option><option value="1991">1991</option><option value="1990">1990</option><option value="1989">1989</option><option value="1988">1988</option><option value="1987">1987</option><option value="1986">1986</option><option value="1985">1985</option><option value="1984">1984</option><option value="1983">1983</option>
+</select></div>
+<div class="buttons"><button type="button" class="primary" id="openPhishYear">Browse This Year</button><button type="button" id="openPhishTop">Top Phish Shows</button></div>
+<div class="field"><label for="phishSearch">Search Phish concerts or songs</label><input id="phishSearch" type="search" placeholder="e.g. 1997 Hampton, Tweezer, Ventura"></div>
+<button type="button" id="searchPhishWeb" style="width:100%">Search Phish.in Concert Pages</button>
+<p class="warning">This opens Phish.in in a new tab for show details and playback. Public access to a recording does not automatically grant JamFlow permission to rehost, remix, or redistribute it. Internal Phish playback will wait for clear authorization.</p>
 </section>
 
 <section class="panel">
@@ -285,8 +299,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <section class="panel">
 <div class="eyebrow">The JamFlow engine</div>
 <h2>About JamFlow</h2>
-<p class="intro">The first discovery connector searches Internet Archive's Live Music Archive.</p>
-<p class="warning">Only recordings whose archive creator matches the selected artist are accepted for new discoveries. Other authorized recording sources will be added later.</p>
+<p class="intro">JamFlow keeps concert metadata and source links while audio remains on the original provider.</p>
+<p class="warning">Grateful Dead discovery currently uses Internet Archive metadata. Phish discovery opens Phish.in directly. A provider's public catalog does not by itself authorize JamFlow to remix, rehost, or redistribute its recordings; internal playback is enabled only where the relevant permissions allow it.</p>
 <p class="small">Mood and energy are estimates from track names and metadata. True audio analysis, crossfading and beat/key-matched transitions remain future upgrades.</p>
 </section>
 
@@ -351,8 +365,8 @@ function showCount(){
 
 function updatePool(){
  $('poolStatus').textContent=tracks.length+
- ' recording files from '+showCount()+
- ' different concerts are saved on this device.';
+ ' track records from '+showCount()+
+ ' different concerts are saved on this device. Audio remains with the source provider.';
 }
 
 function recordingKey(t){
@@ -493,6 +507,10 @@ async function discoverMore(){
  let errors=[];
 
  for(const artist of names){
+  if(normalizeArtist(artist)==='phish'){
+   errors.push('Phish concerts are browsed directly on Phish.in for now; JamFlow will not import or internally play those recordings until permissions are confirmed.');
+   continue;
+  }
   const page=Number(pages[artist]||1);
   status('Searching verified recordings for '+artist+'…');
 
@@ -682,6 +700,7 @@ function currentPool(){
  const names=artistsSelected();
  return tracks.filter(t=>
   names.includes(t.artist)&&
+  normalizeArtist(t.artist)!=='phish'&&
   (isCoreArtist(t.artist)||t.verifiedArtist===true)
  );
 }
@@ -701,7 +720,7 @@ async function buildConcert(isRemix){
     status('Loading the community recording pool for your DJ…');
     const shared=await window.jamflowGetSharedPool(artistsSelected());
     const combined=new Map(pool.map(t=>[recordingKey(t),t]));
-    shared.forEach(t=>{if(t.verifiedArtist===true&&!combined.has(recordingKey(t)))combined.set(recordingKey(t),t)});
+    shared.forEach(t=>{if(t.verifiedArtist===true&&normalizeArtist(t.artist)!=='phish'&&!combined.has(recordingKey(t)))combined.set(recordingKey(t),t)});
     pool=[...combined.values()];
    }catch(sharedError){
     status('Using this device’s saved recordings; shared catalog refresh failed: '+sharedError.message);
@@ -798,6 +817,18 @@ $('energy').oninput=()=>$('energyValue').textContent=$('energy').value;
 document.querySelectorAll('[data-artists]').forEach(b=>{
  b.onclick=()=>$('artists').value=b.dataset.artists;
 });
+
+$('openPhishYear').onclick=()=>{
+ const year=Number($('phishYear').value);
+ if(Number.isInteger(year)&&year>=1983&&year<=2026)window.open('https://phish.in/'+year,'_blank','noopener,noreferrer');
+};
+$('openPhishTop').onclick=()=>window.open('https://phish.in/top-shows','_blank','noopener,noreferrer');
+$('searchPhishWeb').onclick=()=>{
+ const query=$('phishSearch').value.trim();
+ if(!query){window.open('https://phish.in/','_blank','noopener,noreferrer');return;}
+ const url='https://www.google.com/search?q='+encodeURIComponent('site:phish.in '+query);
+ window.open(url,'_blank','noopener,noreferrer');
+};
 
 $('build').onclick=()=>buildConcert(false);
 $('another').onclick=()=>buildConcert(true);
