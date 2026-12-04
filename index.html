@@ -30,6 +30,7 @@ button:disabled{opacity:.45}
 .buttons button{flex:1;min-width:115px}
 .status{color:var(--green);font-size:14px;margin:12px 0}
 .small{font-size:12px;color:var(--muted)}
+.provider-row{border-top:1px solid var(--line);padding:13px 0}.provider-row strong{display:block}.provider-status{display:inline-block;margin:7px 0;padding:3px 9px;border-radius:999px;background:#39483d;color:#f0d99b;font-size:12px;font-weight:750}
 .summary,.library-status{background:#18241c;border:1px solid var(--line);border-radius:10px;padding:13px;margin:12px 0;font-size:13px;color:var(--muted)}
 .track{padding:13px 0;border-bottom:1px solid var(--line)}
 .track:last-child{border:0}
@@ -304,6 +305,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <p class="small">Mood and energy are estimates from track names and metadata. True audio analysis, crossfading and beat/key-matched transitions remain future upgrades.</p>
 </section>
 
+<section class="panel" id="sourcePermissions">
+<div class="eyebrow">Provider permissions</div><h2>Where JamFlow can play</h2>
+<p class="intro">JamFlow checks each provider's permissions before using a recording inside its DJ. A public recording or API does not automatically authorize JamFlow to stream, sequence, remix, or redistribute it.</p>
+<div class="provider-row"><strong>Internet Archive · Live Music Archive</strong><span class="provider-status">External player only</span><p class="small">Concert discovery and metadata links are available. The Live Music Archive states that recordings are strictly noncommercial, including further distribution. JamFlow opens the original Archive page rather than playing these files inside the member DJ.</p></div>
+<div class="provider-row"><strong>Phish.in</strong><span class="provider-status">External player only</span><p class="small">Browse Phish shows on Phish.in. JamFlow does not import Phish audio or include it in the shared DJ pool. Internal streaming and mixing require clear authorization.</p></div>
+<p class="small">A provider can be enabled for internal playback, automatic sequencing, and mixing independently—but only after applicable permissions are documented and reviewed.</p>
+</section>
+
 <footer>JamFlow · AI Concert DJ · Live Music Discovery</footer>
 </main>
 
@@ -312,6 +321,26 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 
 const $=id=>document.getElementById(id);
 const player=$('player');
+
+const SOURCE_PROVIDERS=Object.freeze({
+ internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,internalPlayback:false,automaticSequencing:false,mixing:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''},
+ phish_in:{label:'Phish.in',metadataDiscovery:true,internalPlayback:false,automaticSequencing:false,mixing:false,policy:'personal_noncommercial_pending_review',sourcePage:()=> 'https://phish.in/'}
+});
+function providerIdForTrack(t){
+ if(t.providerId&&SOURCE_PROVIDERS[t.providerId])return t.providerId;
+ if(normalizeArtist(t.artist)==='phish'||/phish\.in/i.test(String(t.source||'')+' '+String(t.url||'')))return 'phish_in';
+ return 'internet_archive_live_music_archive';
+}
+function providerForTrack(t){return SOURCE_PROVIDERS[providerIdForTrack(t)]||null;}
+function canAutoSequence(t){const p=providerForTrack(t);return !!p&&p.internalPlayback===true&&p.automaticSequencing===true;}
+function openOriginalSource(t){
+ const p=providerForTrack(t);
+ const url=(p&&p.sourcePage?p.sourcePage(t):'')||t.sourcePageUrl||t.providerPageUrl||'';
+ if(!url){$('playStatus').textContent='No verified original-provider page is available for this recording.';return;}
+ window.open(url,'_blank','noopener,noreferrer');
+}
+
+
 
 const CACHE_KEY='jamflow_recordings_v2';
 const PAGE_KEY='jamflow_search_pages_v2';
@@ -482,6 +511,8 @@ async function inspectShow(item,artist){
   const title=safe(f.title||titleOf(f.name));
   return{
    artist,
+   providerId:'internet_archive_live_music_archive',
+   sourcePageUrl:'https://archive.org/details/'+encodeURIComponent(item.identifier),
    archiveCreator:Array.isArray(archiveCreator)?archiveCreator.join('; '):String(archiveCreator),
    verifiedArtist:true,
    show:safe(m.title||item.title||item.identifier),
@@ -791,11 +822,19 @@ function playPosition(i){
  if(!queue.length)return;
  position=Math.max(0,Math.min(i,queue.length-1));
  const t=queue[position];
-
- player.src=t.url;
+ const provider=providerForTrack(t);
  $('nowPlaying').textContent=(position+1)+' of '+queue.length+' · '+t.title;
+ if(!canAutoSequence(t)){
+  player.pause();
+  player.removeAttribute('src');
+  player.load();
+  const label=provider?provider.label:'Original provider';
+  $('playStatus').textContent=label+' is external-player only in JamFlow. Opening its original concert page; audio is not copied or streamed by JamFlow.';
+  openOriginalSource(t);
+  return;
+ }
+ player.src=t.url;
  $('playStatus').textContent=t.artist+' · '+t.show;
-
  player.play().catch(()=>
   $('playStatus').textContent='Press Play on the audio player to start this recording.'
  );
