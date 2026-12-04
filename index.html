@@ -180,7 +180,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <div class="eyebrow">The JamFlow engine</div>
 <h2>About JamFlow</h2>
 <p class="intro">JamFlow discovers recordings and links to files hosted by their original providers. Downloads remain on the provider site; JamFlow does not rehost or redistribute concert audio.</p>
-<p class="warning">Grateful Dead discovery currently uses Internet Archive metadata. Phish discovery opens Phish.in directly. A provider's public catalog does not by itself authorize JamFlow to remix, rehost, or redistribute its recordings; internal playback is enabled only where the relevant permissions allow it.</p>
+<p class="warning">JamFlow links to source-hosted downloads only. Check each recording's notes and rights information; public availability is not blanket permission for commercial use, redistribution, or remixing.</p>
 <p class="small">The DJ now builds an intentional energy arc and scores each transition using available track metadata. These are arrangement decisions, not claims of waveform analysis or audible mixing. Audio-based beat/key matching and crossfading require an authorized audio test source.</p>
 </section>
 
@@ -474,7 +474,7 @@ function creatorMatches(creator,artist){
 }
 
 function isCoreArtist(artist){
- return ['gratefuldead','phish'].includes(normalizeArtist(artist));
+ return normalizeArtist(artist)==='gratefuldead';
 }
 
 async function searchArtist(artist,page){
@@ -1102,18 +1102,6 @@ $('energy').oninput=()=>$('energyValue').textContent=$('energy').value;
 document.querySelectorAll('[data-artists]').forEach(b=>{
  b.onclick=()=>$('artists').value=b.dataset.artists;
 });
-
-$('openPhishYear').onclick=()=>{
- const year=Number($('phishYear').value);
- if(Number.isInteger(year)&&year>=1983&&year<=2026)window.open('https://phish.in/'+year,'_blank','noopener,noreferrer');
-};
-$('openPhishTop').onclick=()=>window.open('https://phish.in/top-shows','_blank','noopener,noreferrer');
-$('searchPhishWeb').onclick=()=>{
- const query=$('phishSearch').value.trim();
- if(!query){window.open('https://phish.in/','_blank','noopener,noreferrer');return;}
- const url='https://www.google.com/search?q='+encodeURIComponent('site:phish.in '+query);
- window.open(url,'_blank','noopener,noreferrer');
-};
 
 $('build').onclick=()=>discoverMore().then(r=>{renderDiscoveryLibrary();status('Discovery finished. Added '+r.added+' downloadable MP3 entries. '+(r.errors.join(' ')||'Review source notes and rights information before use.'));}).catch(e=>status('Discovery error: '+e.message));
 $('another').onclick=()=>buildConcert(true);
