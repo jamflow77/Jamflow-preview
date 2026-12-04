@@ -997,12 +997,13 @@ async function playPosition(i){
  $('nowPlaying').textContent=(position+1)+' of '+queue.length+' · '+t.title;
  if(t.localAudioId){
   try{
+   // Start Web Audio synchronously from the user's Play action before waiting on IndexedDB.
+   await startTrackAnalysis(t);
    const saved=await getLocalAudio(t.localAudioId);
    if(!saved||!saved.blob)throw Error('Local audio file is missing from this browser.');
    player.pause();player.removeAttribute('src');player.load();
    if(activeLocalObjectUrl)URL.revokeObjectURL(activeLocalObjectUrl);
    activeLocalObjectUrl=URL.createObjectURL(saved.blob);player.src=activeLocalObjectUrl;
-   await startTrackAnalysis(t);
    $('playStatus').textContent=t.artist+' · '+t.show+' · Playing and analyzing audio on this device';
    await player.play();
   }catch(e){$('playStatus').textContent='Could not play local audio: '+e.message}
