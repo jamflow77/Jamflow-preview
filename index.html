@@ -656,6 +656,14 @@ function transitionCompatibility(previous,candidate){
  let score=0;
  const energyGap=Math.abs((Number(previous.energy)||5)-(Number(candidate.energy)||5));
  score+=Math.max(-5,5-energyGap*1.25);
+ // Use measured audio features when available to improve handoff matching.
+ if(Number.isFinite(previous.brightness)&&Number.isFinite(candidate.brightness)){
+  score+=Math.max(-2,2-Math.abs(previous.brightness-candidate.brightness)*8);
+ }
+ if(previous.audioProfile&&candidate.audioProfile){
+  const loudnessGap=Math.abs(previous.audioProfile.averageRms-candidate.audioProfile.averageRms);
+  score+=Math.max(-1.5,1.5-loudnessGap*12);
+ }
  if(previous.mood===candidate.mood)score+=2.5;
  const related={funky:['bluesy','energetic'],bluesy:['funky','soulful'],spacey:['dark','melodic'],dark:['spacey','energetic'],melodic:['journey','bluesy'],energetic:['funky','dark'],journey:['melodic','bluesy']};
  if((related[previous.mood]||[]).includes(candidate.mood))score+=1.5;
@@ -898,13 +906,14 @@ function renderLocalAudioLibrary(){
   const row=document.createElement('div');row.className='local-audio-item';
   const name=document.createElement('strong');name.textContent=t.title;
   const meta=document.createElement('div');meta.className='small';meta.textContent=[t.artist,t.show,t.date,t.venue,t.localFileName].filter(Boolean).join(' · ');
-  const play=document.createElement('button');play.textContent='Play';play.onclick=()=>{queue=[t];playPosition(0)};
+  const play=document.createElement('button');play.textContent=t.audioProfile?'Play · analyzed':'Play & Analyze';play.onclick=()=>{queue=[t];playPosition(0)};
   const remove=document.createElement('button');remove.textContent='Remove';remove.style.marginLeft='8px';remove.onclick=async()=>{
    if(!confirm('Remove this audio file from this device?'))return;
    try{await deleteLocalAudio(t.localAudioId);tracks=tracks.filter(x=>x.localAudioId!==t.localAudioId);saveCache();renderLocalAudioLibrary();updatePool();$('localAudioStatus').textContent='Audio removed.'}
    catch(e){$('localAudioStatus').textContent=e.message}
   };
-  row.append(name,meta,play,remove);host.append(row);
+  const intelligence=document.createElement('div');intelligence.className='small';intelligence.textContent=t.audioProfile?'Measured energy '+t.audioProfile.measuredEnergy+'/10 · brightness '+Math.round(t.audioProfile.brightness*100)+'% · '+t.audioProfile.samples+' samples':'Not analyzed yet · play this recording for at least 30 seconds to build its audio profile.';
+  row.append(name,meta,intelligence,play,remove);host.append(row);
  });
 }
 function newLocalAudioId(){return 'local-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9)}
@@ -927,6 +936,59 @@ $('importLocalAudio').onclick=async()=>{
  finally{$('importLocalAudio').disabled=false}
 };
 let activeLocalObjectUrl='';
+const listeningAnalysis={context:null,source:null,analyser:null,lastSample:0,samples:[],track:null};
+async function startTrackAnalysis(track){
+ try{
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtx)return;
+  if(!listeningAnalysis.context){
+   const context=new AudioCtx();
+   const source=context.createMediaElementSource(player);
+   const analyser=context.createAnalyser();
+   analyser.fftSize=2048;
+   analyser.smoothingTimeConstant=.72;
+   source.connect(analyser);
+   analyser.connect(context.destination);
+   listeningAnalysis.context=context;
+   listeningAnalysis.source=source;
+   listeningAnalysis.analyser=analyser;
+  }
+  await listeningAnalysis.context.resume();
+  listeningAnalysis.track=track;
+  listeningAnalysis.samples=[];
+  listeningAnalysis.lastSample=0;
+ }catch(e){}
+}
+function sampleTrackAudio(){
+ const a=listeningAnalysis;
+ if(!a.analyser||!a.track||player.paused)return;
+ if(player.currentTime-a.lastSample<2.5)return;
+ a.lastSample=player.currentTime;
+ const wave=new Uint8Array(a.analyser.fftSize),freq=new Uint8Array(a.analyser.frequencyBinCount);
+ a.analyser.getByteTimeDomainData(wave);a.analyser.getByteFrequencyData(freq);
+ let sum=0;
+ for(let i=0;i<wave.length;i++){const v=(wave[i]-128)/128;sum+=v*v}
+ const rms=Math.sqrt(sum/wave.length);
+ let weighted=0,total=0;
+ for(let i=1;i<freq.length;i++){weighted+=i*freq[i];total+=freq[i]}
+ const brightness=total?weighted/total/(freq.length-1):0;
+ a.samples.push({rms,brightness});
+ if(a.samples.length>=12)saveAudioProfile();
+}
+function saveAudioProfile(){
+ const a=listeningAnalysis,track=a.track,samples=a.samples;
+ if(!track||samples.length<4)return;
+ const rms=samples.map(x=>x.rms),bright=samples.map(x=>x.brightness);
+ const avg=rms.reduce((x,y)=>x+y,0)/rms.length,spread=Math.max(...rms)-Math.min(...rms);
+ const tone=bright.reduce((x,y)=>x+y,0)/bright.length;
+ const measuredEnergy=Math.max(1,Math.min(10,Math.round(2+avg*34+spread*8)));
+ track.audioProfile={samples:samples.length,averageRms:Number(avg.toFixed(4)),dynamicRange:Number(spread.toFixed(4)),brightness:Number(tone.toFixed(3)),measuredEnergy,analyzedAt:new Date().toISOString()};
+ track.energy=measuredEnergy;track.brightness=Number(tone.toFixed(3));
+ saveCache();updatePool();
+ if($('localAudioStatus'))$('localAudioStatus').textContent='Audio analysis saved for '+track.title+'. Measured energy '+measuredEnergy+'/10.';
+}
+player.addEventListener('timeupdate',sampleTrackAudio);
+player.addEventListener('ended',saveAudioProfile);
 async function playPosition(i){
  if(!queue.length)return;
  position=Math.max(0,Math.min(i,queue.length-1));
@@ -940,7 +1002,8 @@ async function playPosition(i){
    player.pause();player.removeAttribute('src');player.load();
    if(activeLocalObjectUrl)URL.revokeObjectURL(activeLocalObjectUrl);
    activeLocalObjectUrl=URL.createObjectURL(saved.blob);player.src=activeLocalObjectUrl;
-   $('playStatus').textContent=t.artist+' · '+t.show+' · Playing from this device';
+   await startTrackAnalysis(t);
+   $('playStatus').textContent=t.artist+' · '+t.show+' · Playing and analyzing audio on this device';
    await player.play();
   }catch(e){$('playStatus').textContent='Could not play local audio: '+e.message}
   return;
