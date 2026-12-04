@@ -643,8 +643,8 @@ function renderConcert(){
 
 function currentPool(){
  const names=artistsSelected();
- // The DJ uses only audio files actually stored in this browser.
- return tracks.filter(t=>names.includes(t.artist)&&!!t.localAudioId);
+ // The DJ arranges discovered performance metadata; playback remains source-permission-aware.
+ return tracks.filter(t=>names.includes(t.artist));
 }
 
 async function buildConcert(isRemix){
