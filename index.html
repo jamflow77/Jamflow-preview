@@ -954,11 +954,16 @@ function stopContinuousConcert(){
  $('stopContinuous').classList.add('hidden');continuousStatus('Continuous concert stopped.');
 }
 setInterval(monitorContinuousConcert,200);
-$('playContinuous').onclick=async()=>{
- try{$('playContinuous').disabled=true;continuousStatus('Preparing your continuous concert…');await prepareContinuousConcert()}
- catch(e){continuousStatus('Could not prepare continuous concert: '+e.message)}
- finally{$('playContinuous').disabled=false}
-};
+// Optional legacy control: the current page has no #playContinuous element.
+// Guard it so a missing optional button cannot stop the rest of the app from initializing.
+const playContinuousButton=$('playContinuous');
+if(playContinuousButton){
+ playContinuousButton.onclick=async()=>{
+  try{playContinuousButton.disabled=true;continuousStatus('Preparing your continuous concert…');await prepareContinuousConcert()}
+  catch(e){continuousStatus('Could not prepare continuous concert: '+e.message)}
+  finally{playContinuousButton.disabled=false}
+ };
+}
 $('stopContinuous').onclick=stopContinuousConcert;
 function nextTrack(){
  if(position>=0&&position<queue.length-1){
