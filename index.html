@@ -645,14 +645,6 @@ function renderConcert(){
  const artists=new Set(queue.map(t=>t.artist)).size;
 
  const list=$('setlist');
- const toggle=$('toggleSetlist');
- list.classList.add('hidden');
- toggle.textContent='View track list ('+queue.length+' tracks)';
- toggle.onclick=()=>{
-  const opening=list.classList.contains('hidden');
-  list.classList.toggle('hidden',!opening);
-  toggle.textContent=(opening?'Hide track list':'View track list')+' ('+queue.length+' tracks)';
- };
 
  $('description').textContent=queue.length+' tracks · approximately '+Math.round(total/60)+' minutes';
  const arc=queue.length>=4?'Opening → development → peak → cooldown':'A compact musical journey';
