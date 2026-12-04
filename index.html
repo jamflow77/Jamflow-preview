@@ -110,7 +110,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <input id="energy" type="range" min="1" max="10" value="7">
 </div>
 
-<button class="primary" id="build" style="width:100%">Discover Live Concerts ♪</button>
+<button class="primary" id="build" style="width:100%">Build My Jam ♪</button>
 <p id="status" class="status">Ready to discover live performances.</p>
 </section>
 
@@ -666,10 +666,10 @@ async function buildConcert(isRemix){
   }
 
   if(!pool.length){
-   throw Error('No locally stored audio for the selected artists yet. Import authorized audio files into My Library first.');
+   throw Error('No discovered performances are available yet. Try Discover More Concerts.');
   }
 
-  status('Your DJ is arranging '+pool.length+' saved recordings…');
+  status('Your DJ is arranging '+pool.length+' discovered performances…');
 
   const settings={
    duration:Number($('duration').value),
@@ -705,7 +705,7 @@ async function buildConcert(isRemix){
   }else{
    $('nowPlaying').textContent='New concert ready.';
    $('playStatus').textContent='Press Play Concert to begin.';
-   status('Concert created from your saved recording pool.');
+   status('Your jam is ready. Press Play Concert to begin at the original recording source.');
   }
 
  }catch(e){
@@ -977,7 +977,7 @@ document.querySelectorAll('[data-artists]').forEach(b=>{
  b.onclick=()=>$('artists').value=b.dataset.artists;
 });
 
-$('build').onclick=()=>discoverMore().then(r=>{renderDiscoveryLibrary();status('Discovery finished. Added '+r.added+' downloadable MP3 entries. '+(r.errors.join(' ')||'Review source notes and rights information before use.'));}).catch(e=>status('Discovery error: '+e.message));
+$('build').onclick=()=>buildConcert(false);
 $('another').onclick=()=>buildConcert(true);
 $('play').onclick=async()=>{
  if(queue.length&&queue.every(t=>t.localAudioId)){
