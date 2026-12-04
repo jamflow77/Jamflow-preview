@@ -46,7 +46,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
 .chips button{font-size:12px;padding:8px 10px}
 .warning{border-left:3px solid var(--gold);padding:9px 12px;color:var(--muted);font-size:12px;margin-top:12px}
-.member-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.member-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.local-audio-item{padding:12px 0;border-bottom:1px solid var(--line)}.local-audio-item:last-child{border:0}.local-audio-item .small{margin:3px 0 8px}
 .member-stat{background:#18241c;border:1px solid var(--line);border-radius:10px;padding:12px}
 .member-stat strong{display:block;color:var(--gold);font-size:22px}
 .member-stat span{font-size:12px;color:var(--muted)}
@@ -144,6 +144,19 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <input id="restoreFile" type="file" accept="application/json,.json">
 </section>
 
+<section class="panel" id="localAudioLibrary">
+<div class="eyebrow">Personal music library</div><h2>Import Authorized Concert Audio</h2>
+<p class="intro">Import audio files you have the right to keep and use. Files are stored in this browser on this device, not uploaded to JamFlow or shared with anyone.</p>
+<div class="field"><label for="localArtist">Artist</label><select id="localArtist"><option>Grateful Dead</option><option>Phish</option><option>Other</option></select></div>
+<div class="field"><label for="localTitle">Track title</label><input id="localTitle" placeholder="e.g. Scarlet Begonias"></div>
+<div class="field"><label for="localShow">Concert / show identifier</label><input id="localShow" placeholder="e.g. Cornell 5/8/77"></div>
+<div class="field"><label for="localDate">Concert date</label><input id="localDate" type="date"></div>
+<div class="field"><label for="localVenue">Venue</label><input id="localVenue" placeholder="Venue name (optional)"></div>
+<div class="field"><label for="localFile">Audio file</label><input id="localFile" type="file" accept="audio/*"></div>
+<div class="consent-row"><input id="localRights" type="checkbox"><label for="localRights">I confirm I am authorized to download or possess this audio and to use it for my own personal playback and DJ experimentation.</label></div>
+<div class="buttons"><button class="primary" id="importLocalAudio">Import to My Library</button></div>
+<p id="localAudioStatus" class="status">No audio imported yet.</p><div id="localAudioList"></div>
+</section>
 <section class="panel" id="phishBrowser">
 <div class="eyebrow">External concert source</div>
 <h2>Find Phish Concerts</h2>
@@ -327,6 +340,7 @@ const SOURCE_PROVIDERS=Object.freeze({
  phish_in:{label:'Phish.in',metadataDiscovery:true,inAppStreaming:false,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'personal_noncommercial_pending_review',sourcePage:()=> 'https://phish.in/'}
 });
 function providerIdForTrack(t){
+ if(t.localAudioId)return 'user_authorized_local';
  if(t.providerId&&SOURCE_PROVIDERS[t.providerId])return t.providerId;
  if(normalizeArtist(t.artist)==='phish'||/phish\.in/i.test(String(t.source||'')+' '+String(t.url||'')))return 'phish_in';
  return 'internet_archive_live_music_archive';
@@ -337,6 +351,7 @@ function providerForTrack(t){return SOURCE_PROVIDERS[providerIdForTrack(t)]||nul
 // remains available; playback opens the original Archive source. Do not enable
 // in-app streaming, mixing, or derivatives until authorization is confirmed.
 function canInAppStream(t){
+ if(t&&t.localAudioId)return true;
  const p=providerForTrack(t);
  if(!p||p.inAppStreaming!==true||!t.url)return false;
  try{
@@ -409,9 +424,9 @@ function showCount(){
 }
 
 function updatePool(){
- $('poolStatus').textContent=tracks.length+
- ' track records from '+showCount()+
- ' different concerts are saved on this device. Audio remains with the source provider.';
+ const localCount=tracks.filter(t=>t.localAudioId).length;
+ $('poolStatus').textContent=tracks.length+' track records from '+showCount()+
+ ' different concerts are saved on this device. '+localCount+' audio files are stored locally in this browser.';
 }
 
 function recordingKey(t){
@@ -772,8 +787,10 @@ function currentPool(){
  const names=artistsSelected();
  return tracks.filter(t=>
   names.includes(t.artist)&&
-  normalizeArtist(t.artist)!=='phish'&&
-  (isCoreArtist(t.artist)||t.verifiedArtist===true)
+  (t.localAudioId||(
+   normalizeArtist(t.artist)!=='phish'&&
+   (isCoreArtist(t.artist)||t.verifiedArtist===true)
+  ))
  );
 }
 
@@ -846,12 +863,93 @@ async function buildConcert(isRemix){
  }
 }
 
-function playPosition(i){
+function openLocalAudioDB(){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open('jamflow_local_audio_v1',1);
+  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('audio'))request.result.createObjectStore('audio',{keyPath:'id'})};
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error||Error('Browser storage is unavailable.'));
+ });
+}
+async function saveLocalAudio(item){
+ const db=await openLocalAudioDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('audio','readwrite');tx.objectStore('audio').put(item);
+  tx.oncomplete=()=>{db.close();resolve()};
+  tx.onerror=()=>{db.close();reject(tx.error||Error('Could not save audio file.'))};
+ });
+}
+async function getLocalAudio(id){
+ const db=await openLocalAudioDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('audio','readonly'),req=tx.objectStore('audio').get(id);
+  req.onsuccess=()=>{const item=req.result;db.close();resolve(item||null)};
+  req.onerror=()=>{db.close();reject(req.error||Error('Could not read local audio.'))};
+ });
+}
+async function deleteLocalAudio(id){
+ const db=await openLocalAudioDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('audio','readwrite');tx.objectStore('audio').delete(id);
+  tx.oncomplete=()=>{db.close();resolve()};
+  tx.onerror=()=>{db.close();reject(tx.error||Error('Could not delete local audio.'))};
+ });
+}
+function renderLocalAudioLibrary(){
+ const host=$('localAudioList');if(!host)return;host.replaceChildren();
+ const local=tracks.filter(t=>t.localAudioId);
+ if(!local.length){host.textContent='Your locally stored audio files will appear here.';return;}
+ local.forEach(t=>{
+  const row=document.createElement('div');row.className='local-audio-item';
+  const name=document.createElement('strong');name.textContent=t.title;
+  const meta=document.createElement('div');meta.className='small';meta.textContent=[t.artist,t.show,t.date,t.venue,t.localFileName].filter(Boolean).join(' · ');
+  const play=document.createElement('button');play.textContent='Play';play.onclick=()=>{queue=[t];playPosition(0)};
+  const remove=document.createElement('button');remove.textContent='Remove';remove.style.marginLeft='8px';remove.onclick=async()=>{
+   if(!confirm('Remove this audio file from this device?'))return;
+   try{await deleteLocalAudio(t.localAudioId);tracks=tracks.filter(x=>x.localAudioId!==t.localAudioId);saveCache();renderLocalAudioLibrary();updatePool();$('localAudioStatus').textContent='Audio removed.'}
+   catch(e){$('localAudioStatus').textContent=e.message}
+  };
+  row.append(name,meta,play,remove);host.append(row);
+ });
+}
+function newLocalAudioId(){return 'local-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9)}
+$('importLocalAudio').onclick=async()=>{
+ const file=$('localFile').files&&$('localFile').files[0],artist=$('localArtist').value;
+ const title=safe($('localTitle').value),show=safe($('localShow').value);
+ if(!file){$('localAudioStatus').textContent='Choose an audio file first.';return;}
+ if(!title||!show){$('localAudioStatus').textContent='Enter the track title and concert/show identifier.';return;}
+ if(!$('localRights').checked){$('localAudioStatus').textContent='Confirm you are authorized to use this audio before importing.';return;}
+ if(!file.type.startsWith('audio/')&&!/\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i.test(file.name)){$('localAudioStatus').textContent='That file does not appear to be audio.';return;}
+ const id=newLocalAudioId(),track={identifier:id,filename:file.name,title,artist,show,date:$('localDate').value||'',venue:safe($('localVenue').value),seconds:480,mood:moodOf(title),energy:energyOf(title),localAudioId:id,localFileName:file.name,providerId:'user_authorized_local',permissionBasis:'user_confirmed_personal_use',source:'User-imported local audio'};
+ try{
+  $('importLocalAudio').disabled=true;$('localAudioStatus').textContent='Saving audio on this device…';
+  await saveLocalAudio({id,blob:file,name:file.name,type:file.type,size:file.size,addedAt:new Date().toISOString()});
+  tracks.push(track);
+  if(!saveCache()){tracks=tracks.filter(t=>t.localAudioId!==id);await deleteLocalAudio(id);throw Error('Recording details could not be saved; import rolled back.');}
+  renderLocalAudioLibrary();updatePool();$('localAudioStatus').textContent='Imported '+file.name+'. It is stored locally and available to the DJ.';
+  $('localTitle').value='';$('localShow').value='';$('localDate').value='';$('localVenue').value='';$('localFile').value='';$('localRights').checked=false;
+ }catch(e){$('localAudioStatus').textContent='Import failed: '+e.message}
+ finally{$('importLocalAudio').disabled=false}
+};
+let activeLocalObjectUrl='';
+async function playPosition(i){
  if(!queue.length)return;
  position=Math.max(0,Math.min(i,queue.length-1));
  const t=queue[position];
  const provider=providerForTrack(t);
  $('nowPlaying').textContent=(position+1)+' of '+queue.length+' · '+t.title;
+ if(t.localAudioId){
+  try{
+   const saved=await getLocalAudio(t.localAudioId);
+   if(!saved||!saved.blob)throw Error('Local audio file is missing from this browser.');
+   player.pause();player.removeAttribute('src');player.load();
+   if(activeLocalObjectUrl)URL.revokeObjectURL(activeLocalObjectUrl);
+   activeLocalObjectUrl=URL.createObjectURL(saved.blob);player.src=activeLocalObjectUrl;
+   $('playStatus').textContent=t.artist+' · '+t.show+' · Playing from this device';
+   await player.play();
+  }catch(e){$('playStatus').textContent='Could not play local audio: '+e.message}
+  return;
+ }
  if(!canInAppStream(t)){
   player.pause();
   player.removeAttribute('src');
@@ -988,7 +1086,8 @@ $('restoreFile').onchange=async e=>{
 };
 
 updatePool();
-if(tracks.length)status('Welcome back. '+tracks.length+' saved recording files are ready.');
+renderLocalAudioLibrary();
+if(tracks.length)status('Welcome back. '+tracks.length+' recording entries are ready.');
 </script>
 
 </body>
