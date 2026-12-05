@@ -429,6 +429,34 @@ async function inspectShow(item,artist){
  });
 }
 
+async function autoSaveDiscoveredAudio(items){
+ const pending=items.filter(t=>t.url&&t.filename&&!t.localAudioId);
+ if(!pending.length)return{saved:0,failed:0,skipped:0,cancelled:false};
+ const total=pending.reduce((sum,t)=>sum+(Number(t.size)||0),0);
+ const approved=window.confirm('Automatically download and save '+pending.length+' newly discovered MP3 tracks ('+formatBytes(total)+') into JamFlow on this device?\\n\\nThis happens as part of concert discovery, so you will not need to import each concert manually. Downloads use iPhone storage and this page must remain open. Continue only where the original recording terms permit your intended private use.');
+ if(!approved)return{saved:0,failed:0,skipped:0,cancelled:true};
+ let saved=0,failed=0,skipped=0,firstFailure='',storageFull=false;
+ for(let i=0;i<pending.length;i++){
+  const track=pending[i],size=Number(track.size)||0;
+  if(size>200*1024*1024){skipped++;continue;}
+  status('Automatically saving discovered audio '+(i+1)+' of '+pending.length+': '+track.title);
+  $('poolStatus').textContent='Automatically saving audio: '+(i+1)+' of '+pending.length+'. Keep JamFlow open.';
+  try{
+   const response=await fetch(track.url,{mode:'cors',credentials:'omit'});
+   if(!response.ok)throw Error('Download returned HTTP '+response.status);
+   const blob=await response.blob();
+   if(!blob.size)throw Error('The source returned an empty file.');
+   await storeImportedAudio(track,blob);
+   saved++;
+  }catch(error){
+   failed++;
+   if(!firstFailure)firstFailure=String(error&&error.message||error);
+   if(/quota|storage|space/i.test(firstFailure)){storageFull=true;break;}
+  }
+ }
+ return{saved,failed,skipped,cancelled:false,firstFailure,storageFull};
+}
+
 async function discoverMore(){
  const names=artistsSelected();
  if(!names.length)throw Error('Enter at least one artist name.');
@@ -496,8 +524,15 @@ async function discoverMore(){
  const saved=saveCache();
  if(!saved)tracks=old;
 
+ let audio={saved:0,failed:0,skipped:0,cancelled:false};
+ if(saved&&added){
+  audio=await autoSaveDiscoveredAudio(found.filter(t=>tracks.some(x=>recordingKey(x)===recordingKey(t))));
+  saveCache();
+ }
  updatePool();
- return{added:saved?added:0,errors,saved};
+ renderDiscoveryLibrary();
+ if(queue.length)renderConcert();
+ return{added:saved?added:0,errors,saved,audio};
 }
 
 function shuffle(a){
@@ -1162,7 +1197,11 @@ $('discoverMore').onclick=async()=>{
 
  try{
   const r=await discoverMore();
-  status('Discovery finished. Added '+r.added+' new recording files. '+
+  const a=r.audio||{};
+  status('Discovery finished. Added '+r.added+' recording entries; automatically saved '+(a.saved||0)+' audio files.'+
+   (a.failed?' '+a.failed+' downloads failed.':'')+
+   (a.skipped?' '+a.skipped+' files over 200 MB were skipped.':'')+
+   (a.firstFailure?' First error: '+a.firstFailure:'')+' '+
    (r.errors.join(' ')||''));
  }catch(e){
   status('Discovery error: '+e.message);
