@@ -189,6 +189,42 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 
 const $=id=>document.getElementById(id);
 const player=$('player');
+
+// Publish the active recording to iOS Media Session so Safari can expose
+// playback controls and track details on the Lock Screen when supported.
+function updateMediaSession(track){
+ if(!('mediaSession' in navigator))return;
+ try{
+  if('MediaMetadata' in window){
+   navigator.mediaSession.metadata=new MediaMetadata({
+    title:String(track?.title||'JamFlow'),
+    artist:String(track?.artist||'Live recording'),
+    album:String(track?.show||'JamFlow concert')
+   });
+  }
+  navigator.mediaSession.playbackState=player.paused?'paused':'playing';
+  if(typeof navigator.mediaSession.setPositionState==='function'&&Number.isFinite(player.duration)&&player.duration>0){
+   navigator.mediaSession.setPositionState({duration:player.duration,playbackRate:player.playbackRate||1,position:Math.min(player.currentTime,player.duration)});
+  }
+ }catch(e){}
+}
+if('mediaSession' in navigator){
+ try{
+  navigator.mediaSession.setActionHandler('play',()=>{
+   if(player.src)player.play().catch(()=>{});
+  });
+  navigator.mediaSession.setActionHandler('pause',()=>player.pause());
+  navigator.mediaSession.setActionHandler('previoustrack',()=>{if(position>0)playPosition(position-1)});
+  navigator.mediaSession.setActionHandler('nexttrack',()=>nextTrack());
+  navigator.mediaSession.setActionHandler('seekbackward',details=>{player.currentTime=Math.max(0,player.currentTime-(details.seekOffset||10))});
+  navigator.mediaSession.setActionHandler('seekforward',details=>{if(Number.isFinite(player.duration))player.currentTime=Math.min(player.duration,player.currentTime+(details.seekOffset||10))});
+  navigator.mediaSession.setActionHandler('seekto',details=>{if(Number.isFinite(player.duration)&&Number.isFinite(details.seekTime))player.currentTime=Math.max(0,Math.min(player.duration,details.seekTime))});
+ }catch(e){}
+}
+player.addEventListener('play',()=>{if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';updateMediaSession(queue[position])});
+player.addEventListener('pause',()=>{if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';updateMediaSession(queue[position])});
+player.addEventListener('loadedmetadata',()=>updateMediaSession(queue[position]));
+player.addEventListener('durationchange',()=>updateMediaSession(queue[position]));
 const SOURCE_PROVIDERS=Object.freeze({internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,inAppStreaming:true,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'source_hosted',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''}});
 function providerIdForTrack(t){if(t.localAudioId)return 'user_authorized_local';if(t.providerId&&SOURCE_PROVIDERS[t.providerId])return t.providerId;return 'internet_archive_live_music_archive';}
 function providerForTrack(t){return SOURCE_PROVIDERS[providerIdForTrack(t)]||null;}
@@ -1060,6 +1096,7 @@ async function playPosition(i){
  if(!queue.length)return;
  position=Math.max(0,Math.min(i,queue.length-1));
  const t=queue[position];
+ updateMediaSession(t);
  $('nowPlaying').textContent=(position+1)+' of '+queue.length+' · '+t.title;
  if(t.localAudioId){
   try{
