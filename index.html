@@ -433,8 +433,8 @@ async function autoSaveDiscoveredAudio(items){
  const pending=items.filter(t=>t.url&&t.filename&&!t.localAudioId);
  if(!pending.length)return{saved:0,failed:0,skipped:0,cancelled:false};
  const total=pending.reduce((sum,t)=>sum+(Number(t.size)||0),0);
- const approved=window.confirm('Automatically download and save '+pending.length+' newly discovered MP3 tracks ('+formatBytes(total)+') into JamFlow on this device?\\n\\nThis happens as part of concert discovery, so you will not need to import each concert manually. Downloads use iPhone storage and this page must remain open. Continue only where the original recording terms permit your intended private use.');
- if(!approved)return{saved:0,failed:0,skipped:0,cancelled:true};
+ // The user has explicitly authorized automatic saving; do not interrupt discovery with an approval prompt.
+ status('Automatically downloading '+pending.length+' newly discovered audio files ('+formatBytes(total)+')…');
  let saved=0,failed=0,skipped=0,firstFailure='',storageFull=false;
  for(let i=0;i<pending.length;i++){
   const track=pending[i],size=Number(track.size)||0;
