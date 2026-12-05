@@ -712,6 +712,68 @@ function currentPool(){
  return tracks.filter(t=>names.includes(t.artist));
 }
 
+async function probeTrack(track){
+ let source='',revoke='';
+ if(track.localAudioId){
+  const saved=await getLocalAudio(track.localAudioId);
+  if(!saved||!saved.blob)throw Error('Saved audio is missing from this device');
+  revoke=URL.createObjectURL(saved.blob);source=revoke;
+ }else{
+  if(!canInAppStream(track))throw Error('No supported in-app audio URL');
+  source=track.url;
+ }
+ const audio=new Audio();
+ audio.preload='metadata';
+ audio.playsInline=true;
+ return new Promise((resolve,reject)=>{
+  let settled=false;
+  const finish=(error)=>{
+   if(settled)return;settled=true;clearTimeout(timer);
+   audio.pause();audio.removeAttribute('src');audio.load();
+   if(revoke)URL.revokeObjectURL(revoke);
+   if(error)reject(error);else resolve(true);
+  };
+  const timer=setTimeout(()=>finish(Error('Audio source did not respond in time')),10000);
+  audio.addEventListener('loadedmetadata',()=>{
+   if(Number.isFinite(audio.duration)&&audio.duration>0)finish();
+   else finish(Error('Audio duration could not be read'));
+  },{once:true});
+  audio.addEventListener('error',()=>finish(Error('Browser could not read this audio file')),{once:true});
+  audio.src=source;
+  audio.load();
+ });
+}
+async function validateConcertTracks(selected,pool){
+ const checked=[],used=new Set(),failures=[];
+ const results=await Promise.all(selected.map(async track=>{
+  try{await probeTrack(track);return{track,ok:true}}
+  catch(error){return{track,ok:false,reason:error.message}}
+ }));
+ for(const result of results){
+  const original=result.track;
+  if(result.ok){checked.push(original);used.add(recordingKey(original));continue;}
+  failures.push(original.title+' — '+result.reason);
+  const alternatives=shuffle(pool.filter(candidate=>
+   !used.has(recordingKey(candidate))&&
+   recordingKey(candidate)!==recordingKey(original)&&
+   candidate.artist===original.artist&&
+   (candidate.localAudioId||canInAppStream(candidate))
+  )).sort((a,b)=>{
+   let sa=0,sb=0;
+   if(a.mood===original.mood)sa+=3;if(b.mood===original.mood)sb+=3;
+   sa-=Math.abs((Number(a.energy)||5)-(Number(original.energy)||5));
+   sb-=Math.abs((Number(b.energy)||5)-(Number(original.energy)||5));
+   return sb-sa;
+  });
+  let replacement=null;
+  for(const candidate of alternatives.slice(0,5)){
+   try{await probeTrack(candidate);replacement=candidate;break}catch(e){}
+  }
+  if(replacement){checked.push(replacement);used.add(recordingKey(replacement));}
+ }
+ return{tracks:checked,failures,replaced:selected.length-checked.length};
+}
+
 async function buildConcert(isRemix){
  if(busy)return;
  busy=true;
@@ -751,8 +813,13 @@ async function buildConcert(isRemix){
    if(fresh.length>=3)sourcePool=fresh;
   }
 
-  const next=chooseTracks(sourcePool,settings);
-  if(!next.length)throw Error('Not enough suitable tracks. Try another jam length or mood.');
+  const proposed=chooseTracks(sourcePool,settings);
+  if(!proposed.length)throw Error('Not enough suitable tracks. Try another jam length or mood.');
+
+  status('Checking audio for '+proposed.length+' tracks and finding replacements for any unavailable recordings…');
+  const validation=await validateConcertTracks(proposed,sourcePool);
+  const next=validation.tracks;
+  if(!next.length)throw Error('JamFlow could not verify playable audio for this set. Try Discover More Concerts.');
 
   player.pause();
   player.removeAttribute('src');
@@ -762,6 +829,11 @@ async function buildConcert(isRemix){
   queue=next;
   position=-1;
   renderConcert();
+  if(validation.failures.length){
+   const count=validation.failures.length;
+   $('playStatus').textContent='JamFlow replaced '+count+' unavailable recording'+(count===1?'':'s')+' before playback.';
+   status('Concert ready. '+count+' unavailable track'+(count===1?' was':'s were')+' replaced automatically with playable alternatives.');
+  }
 
   if(isRemix){
    $('nowPlaying').textContent='New concert ready.';
