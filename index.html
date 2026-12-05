@@ -283,11 +283,8 @@ function renderDiscoveryLibrary(){
   const page=document.createElement('a');page.href='https://archive.org/details/'+encodeURIComponent(id);page.target='_blank';page.rel='noopener noreferrer';page.textContent='Review concert details & recording notes';page.style.color='var(--gold)';page.style.display='inline-block';page.style.margin='8px 0';
   card.append(page);
   const savedCount=items.filter(t=>t.localAudioId).length;
-  const downloadConcert=document.createElement('button');downloadConcert.type='button';
-  downloadConcert.textContent=savedCount===items.length?'All audio saved in JamFlow':'Download & save concert audio ('+(items.length-savedCount)+' tracks)';
-  downloadConcert.onclick=()=>downloadConcertAudio(id,downloadConcert);
-  card.append(downloadConcert);
-  items.forEach(t=>{const line=document.createElement('div');line.className='library-track';const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Original MP3 · '+t.title;link.style.color='var(--green)';line.append(link);const importTrack=document.createElement('button');importTrack.textContent=t.localAudioId?'Replace saved audio':'Manual import';importTrack.onclick=()=>chooseTrackAudio(t);line.append(importTrack);card.append(line)});
+  const savedNote=document.createElement('div');savedNote.className='track-meta';savedNote.textContent=savedCount===items.length?'All available audio is saved on this device':(savedCount+' of '+items.length+' audio files saved; new files download automatically when discovered.');card.append(savedNote);
+  items.forEach(t=>{const line=document.createElement('div');line.className='library-track';const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Original MP3 · '+t.title;link.style.color='var(--green)';line.append(link);card.append(line)});
   host.append(card);
  });
 }
@@ -673,9 +670,9 @@ function renderConcert(){
    .filter(Boolean).join(' · ');
 
   const b=document.createElement('button');
-  b.textContent=t.localAudioId?'Play local track':'Import audio file';
-  b.disabled=false;
-  b.onclick=()=>t.localAudioId?playPosition(i):chooseTrackAudio(t);
+  b.textContent=t.localAudioId?'Play local track':'Audio downloads automatically';
+  b.disabled=!t.localAudioId;
+  b.onclick=()=>playPosition(i);
 
   const cue=document.createElement('div');
   cue.className='dj-cue';
@@ -1152,11 +1149,17 @@ $('play').onclick=async()=>{
   continuousStatus('No concert is ready to play.');
   return;
  }
+ const missing=queue.filter(t=>!t.localAudioId&&t.url&&t.filename);
+ if(missing.length){
+  continuousStatus('Automatically downloading '+missing.length+' missing concert audio files…');
+  try{await autoSaveDiscoveredAudio(missing);saveCache();renderConcert();renderDiscoveryLibrary();}
+  catch(error){continuousStatus('Automatic download failed: '+String(error&&error.message||error));}
+ }
  const playable=queue.filter(t=>t.localAudioId);
  if(!playable.length){
-  const message='This setlist contains '+queue.length+' tracks, but none has an audio file saved in this browser. Open the recording pool and use “Import this track” to add an audio file from your Files app. JamFlow cannot play metadata-only entries.';
+  const message='JamFlow could not save playable audio automatically. The recording source may block downloads, the files may be unavailable, or device storage may be full. Manual import is not required.';
   $('playStatus').textContent=message;
-  continuousStatus('No locally saved audio found. Import audio for at least one track, then try again.');
+  continuousStatus('No audio could be saved automatically. Check download status and device storage.');
   return;
  }
  try{
