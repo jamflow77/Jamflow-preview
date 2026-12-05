@@ -299,9 +299,17 @@ function showCount(){
  return new Set(tracks.map(t=>t.identifier).filter(Boolean)).size;
 }
 
+function recordingHealth(t){
+ if(t.djExcluded)return 'Excluded from DJ';
+ if(t.playbackFailed)return 'Failed';
+ if(t.playbackVerified)return 'Playable';
+ return 'Needs testing';
+}
 function updatePool(){
  const localCount=tracks.filter(t=>t.localAudioId).length;
- $('poolStatus').textContent=tracks.length+' downloadable MP3 entries from '+showCount()+' concerts are saved in this browser. '+localCount+' previously saved audio files remain on this device.';
+ const counts={'Playable':0,'Needs testing':0,'Failed':0,'Excluded from DJ':0};
+ tracks.forEach(t=>counts[recordingHealth(t)]++);
+ $('poolStatus').textContent=tracks.length+' recording entries from '+showCount()+' concerts · '+localCount+' audio files saved on this device. Health: '+counts.Playable+' playable, '+counts['Needs testing']+' need testing, '+counts.Failed+' failed, '+counts['Excluded from DJ']+' excluded from DJ.';
 }
 function renderDiscoveryLibrary(){
  const host=$('discoveryResults');if(!host)return;host.replaceChildren();
@@ -328,7 +336,26 @@ function renderDiscoveryLibrary(){
   card.append(page);
   const savedCount=items.filter(t=>t.localAudioId).length;
   const savedNote=document.createElement('div');savedNote.className='track-meta';savedNote.textContent=savedCount===items.length?'All available audio is saved on this device':(savedCount+' of '+items.length+' audio files saved; new files download automatically when discovered.');card.append(savedNote);
-  items.forEach(t=>{const line=document.createElement('div');line.className='library-track';const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Original MP3 · '+t.title;link.style.color='var(--green)';line.append(link);card.append(line)});
+  items.forEach(t=>{
+   const line=document.createElement('div');line.className='library-track';
+   const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Original MP3 · '+t.title;link.style.color='var(--green)';
+   const health=document.createElement('div');health.className='track-meta';
+   health.textContent='DJ health: '+recordingHealth(t)+(t.playbackFailureReason?' · '+t.playbackFailureReason:'')+(t.playbackCheckedAt?' · Checked '+new Date(t.playbackCheckedAt).toLocaleDateString():'');
+   const controls=document.createElement('div');controls.className='buttons';
+   const test=document.createElement('button');test.type='button';test.textContent=t.localAudioId?'Test audio':'Test after audio is saved';test.disabled=!t.localAudioId&&!canInAppStream(t);
+   test.onclick=async()=>{
+    test.disabled=true;test.textContent='Testing…';
+    try{await probeTrack(t);markTrackPlayable(t);status('Audio check passed: '+t.title+'.');}
+    catch(e){markTrackUnplayable(t,e.message);status('Audio check failed: '+t.title+' — '+e.message);}
+   };
+   const exclude=document.createElement('button');exclude.type='button';exclude.textContent=t.djExcluded?'Include in DJ':'Exclude from DJ';
+   exclude.onclick=()=>{
+    t.djExcluded=!t.djExcluded;t.djExcludedAt=t.djExcluded?new Date().toISOString():'';
+    saveCache();updatePool();renderDiscoveryLibrary();
+    if(queue.some(q=>recordingKey(q)===recordingKey(t)))status(t.djExcluded?'This recording is excluded from future DJ sets. The current setlist is unchanged.':'This recording is eligible for future DJ sets if it passes audio checks.');
+   };
+   controls.append(test,exclude);line.append(link,health,controls);card.append(line);
+  });
   host.append(card);
  });
 }
@@ -744,16 +771,21 @@ function renderConcert(){
 
 function markTrackUnplayable(track,reason){
  if(!track)return;
- track.playbackFailed=true;
+ track.playbackFailed=true;track.playbackVerified=false;
  track.playbackFailureReason=String(reason||'Playback failed').slice(0,240);
  track.playbackFailedAt=new Date().toISOString();
- saveCache();
- updatePool();
+ saveCache();updatePool();renderDiscoveryLibrary();
+}
+function markTrackPlayable(track){
+ if(!track)return;
+ track.playbackFailed=false;track.playbackFailureReason='';
+ track.playbackVerified=true;track.playbackCheckedAt=new Date().toISOString();
+ saveCache();updatePool();renderDiscoveryLibrary();
 }
 function currentPool(){
  const names=artistsSelected();
- // Exclude recordings that have failed either preflight validation or actual playback.
- return tracks.filter(t=>names.includes(t.artist)&&!t.playbackFailed);
+ // Exclude failed and manually excluded recordings from future DJ selections.
+ return tracks.filter(t=>names.includes(t.artist)&&!t.playbackFailed&&!t.djExcluded);
 }
 
 async function probeTrack(track){
@@ -795,11 +827,11 @@ async function validateConcertTracks(selected,pool){
  }));
  for(const result of results){
   const original=result.track;
-  if(result.ok){checked.push(original);used.add(recordingKey(original));continue;}
+  if(result.ok){markTrackPlayable(original);checked.push(original);used.add(recordingKey(original));continue;}
   failures.push(original.title+' — '+result.reason);
   markTrackUnplayable(original,result.reason);
   const alternatives=shuffle(pool.filter(candidate=>
-   !candidate.playbackFailed&&
+   !candidate.playbackFailed&&!candidate.djExcluded&&
    !used.has(recordingKey(candidate))&&
    recordingKey(candidate)!==recordingKey(original)&&
    candidate.artist===original.artist&&
@@ -812,8 +844,8 @@ async function validateConcertTracks(selected,pool){
    return sb-sa;
   });
   let replacement=null;
-  for(const candidate of alternatives.slice(0,5)){
-   try{await probeTrack(candidate);replacement=candidate;break}
+  for(const candidate of alternatives){
+   try{await probeTrack(candidate);markTrackPlayable(candidate);replacement=candidate;break}
    catch(e){markTrackUnplayable(candidate,e.message)}
   }
   if(replacement){checked.push(replacement);used.add(recordingKey(replacement));replacements++;}
