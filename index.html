@@ -744,7 +744,7 @@ async function probeTrack(track){
  });
 }
 async function validateConcertTracks(selected,pool){
- const checked=[],used=new Set(),failures=[];
+ const checked=[],used=new Set(),failures=[];let replacements=0;
  const results=await Promise.all(selected.map(async track=>{
   try{await probeTrack(track);return{track,ok:true}}
   catch(error){return{track,ok:false,reason:error.message}}
@@ -769,9 +769,9 @@ async function validateConcertTracks(selected,pool){
   for(const candidate of alternatives.slice(0,5)){
    try{await probeTrack(candidate);replacement=candidate;break}catch(e){}
   }
-  if(replacement){checked.push(replacement);used.add(recordingKey(replacement));}
+  if(replacement){checked.push(replacement);used.add(recordingKey(replacement));replacements++;}
  }
- return{tracks:checked,failures,replaced:selected.length-checked.length};
+ return{tracks:checked,failures,replaced:replacements,omitted:failures.length-replacements};
 }
 
 async function buildConcert(isRemix){
@@ -830,9 +830,8 @@ async function buildConcert(isRemix){
   position=-1;
   renderConcert();
   if(validation.failures.length){
-   const count=validation.failures.length;
-   $('playStatus').textContent='JamFlow replaced '+count+' unavailable recording'+(count===1?'':'s')+' before playback.';
-   status('Concert ready. '+count+' unavailable track'+(count===1?' was':'s were')+' replaced automatically with playable alternatives.');
+   $('playStatus').textContent='JamFlow checked the recordings and substituted unavailable tracks where alternatives were available.';
+   status('Concert ready. '+validation.replaced+' unavailable track'+(validation.replaced===1?' was':'s were')+' replaced'+(validation.omitted?'; '+validation.omitted+' could not be replaced and were left out.':'.'));
   }
 
   if(isRemix){
