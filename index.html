@@ -307,9 +307,7 @@ function recordingHealth(t){
 }
 function updatePool(){
  const localCount=tracks.filter(t=>t.localAudioId).length;
- const counts={'Playable':0,'Needs testing':0,'Failed':0,'Excluded from DJ':0};
- tracks.forEach(t=>counts[recordingHealth(t)]++);
- $('poolStatus').textContent=tracks.length+' recording entries from '+showCount()+' concerts · '+localCount+' audio files saved on this device. Health: '+counts.Playable+' playable, '+counts['Needs testing']+' need testing, '+counts.Failed+' failed, '+counts['Excluded from DJ']+' excluded from DJ.';
+ $('poolStatus').textContent=showCount()+' concerts in your DJ’s recording library · '+localCount+' audio files saved on this device.';
 }
 function renderDiscoveryLibrary(){
  const host=$('discoveryResults');if(!host)return;host.replaceChildren();
@@ -339,11 +337,7 @@ function renderDiscoveryLibrary(){
   items.forEach(t=>{
    const line=document.createElement('div');line.className='library-track';
    const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Original MP3 · '+t.title;link.style.color='var(--green)';
-   const health=document.createElement('div');health.className='track-meta';
-   health.textContent='DJ health: '+recordingHealth(t)+(t.playbackFailureReason?' · '+t.playbackFailureReason:'')+(t.playbackCheckedAt?' · Checked '+new Date(t.playbackCheckedAt).toLocaleDateString():'');
-   const automation=document.createElement('div');automation.className='track-meta';
-   automation.textContent='DJ-managed · checked automatically before selection and during playback';
-   line.append(link,health,automation);card.append(line);
+   line.append(link);card.append(line);
   });
   host.append(card);
  });
@@ -827,7 +821,7 @@ async function autoCheckRecordingPool(limit=24){
   }
  });
  await Promise.all(workers);
- status('DJ recording check complete: '+passed+' passed, '+failed+' unavailable. The DJ will keep checking recordings automatically.');
+ status('Your DJ has finished preparing its recordings.');
 }
 async function validateConcertTracks(selected,pool){
  const checked=[],used=new Set(),failures=[];let replacements=0;
