@@ -742,10 +742,18 @@ function renderConcert(){
  $('concert').classList.remove('hidden');
 }
 
+function markTrackUnplayable(track,reason){
+ if(!track)return;
+ track.playbackFailed=true;
+ track.playbackFailureReason=String(reason||'Playback failed').slice(0,240);
+ track.playbackFailedAt=new Date().toISOString();
+ saveCache();
+ updatePool();
+}
 function currentPool(){
  const names=artistsSelected();
- // The DJ arranges discovered performance metadata; playback remains source-permission-aware.
- return tracks.filter(t=>names.includes(t.artist));
+ // Exclude recordings that have failed either preflight validation or actual playback.
+ return tracks.filter(t=>names.includes(t.artist)&&!t.playbackFailed);
 }
 
 async function probeTrack(track){
@@ -789,7 +797,9 @@ async function validateConcertTracks(selected,pool){
   const original=result.track;
   if(result.ok){checked.push(original);used.add(recordingKey(original));continue;}
   failures.push(original.title+' — '+result.reason);
+  markTrackUnplayable(original,result.reason);
   const alternatives=shuffle(pool.filter(candidate=>
+   !candidate.playbackFailed&&
    !used.has(recordingKey(candidate))&&
    recordingKey(candidate)!==recordingKey(original)&&
    candidate.artist===original.artist&&
@@ -803,7 +813,8 @@ async function validateConcertTracks(selected,pool){
   });
   let replacement=null;
   for(const candidate of alternatives.slice(0,5)){
-   try{await probeTrack(candidate);replacement=candidate;break}catch(e){}
+   try{await probeTrack(candidate);replacement=candidate;break}
+   catch(e){markTrackUnplayable(candidate,e.message)}
   }
   if(replacement){checked.push(replacement);used.add(recordingKey(replacement));replacements++;}
  }
@@ -1095,6 +1106,7 @@ player.addEventListener('ended',saveAudioProfile);
 async function playPosition(i){
  if(!queue.length)return;
  position=Math.max(0,Math.min(i,queue.length-1));
+ const playbackIndex=position;
  const t=queue[position];
  updateMediaSession(t);
  $('nowPlaying').textContent=(position+1)+' of '+queue.length+' · '+t.title;
@@ -1109,7 +1121,11 @@ async function playPosition(i){
    activeLocalObjectUrl=URL.createObjectURL(saved.blob);player.src=activeLocalObjectUrl;
    $('playStatus').textContent=t.artist+' · '+t.show+' · Playing and analyzing audio on this device';
    await player.play();
-  }catch(e){$('playStatus').textContent='Could not play local audio: '+e.message}
+  }catch(e){
+   markTrackUnplayable(t,e.message);
+   $('playStatus').textContent='Track '+(playbackIndex+1)+' failed: '+t.title+'. Marked unavailable. Skipping to the next track…';
+   if(position===playbackIndex)nextTrack();
+  }
   return;
  }
 
@@ -1277,8 +1293,12 @@ $('previous').onclick=()=>{if(position>0)playPosition(position-1)};
 player.onended=nextTrack;
 
 player.onerror=()=>{
- const failedTrack=queue[position];
- $('playStatus').textContent='Could not play track '+(position+1)+': '+(failedTrack?failedTrack.title:'unknown track')+'. JamFlow stopped here instead of skipping it. Use Next only if you want to continue.';
+ const failedIndex=position;
+ const failedTrack=queue[failedIndex];
+ if(!failedTrack||failedIndex<0)return;
+ markTrackUnplayable(failedTrack,'Browser audio playback error');
+ $('playStatus').textContent='Track '+(failedIndex+1)+' failed: '+failedTrack.title+'. Marked unavailable. Skipping to the next track…';
+ if(position===failedIndex)nextTrack();
 };
 
 player.ontimeupdate=()=>{
