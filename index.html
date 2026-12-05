@@ -1169,8 +1169,8 @@ $('previous').onclick=()=>{if(position>0)playPosition(position-1)};
 player.onended=nextTrack;
 
 player.onerror=()=>{
- $('playStatus').textContent='This recording could not be streamed.';
- if(position>=0&&position<queue.length-1)nextTrack();
+ const failedTrack=queue[position];
+ $('playStatus').textContent='Could not play track '+(position+1)+': '+(failedTrack?failedTrack.title:'unknown track')+'. JamFlow stopped here instead of skipping it. Use Next only if you want to continue.';
 };
 
 player.ontimeupdate=()=>{
