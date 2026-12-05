@@ -944,9 +944,9 @@ async function loadContinuousDeck(deck,track){
  deck.ready=true;
  return deck;
 }
-async function prepareContinuousConcert(){
- if(!queue.length)throw Error('Build a concert first.');
- if(queue.some(t=>!t.localAudioId))throw Error('Every song must be stored locally on this device.');
+async function prepareContinuousConcert(tracksToPlay=queue){
+ if(!tracksToPlay.length)throw Error('Build a concert first.');
+ if(tracksToPlay.some(t=>!t.localAudioId))throw Error('The selected playback tracks must be stored locally on this device.');
  const AudioCtx=window.AudioContext||window.webkitAudioContext;
  if(!AudioCtx)throw Error('This browser does not support continuous audio mixing.');
  if(!continuousDJ.context){
@@ -954,7 +954,7 @@ async function prepareContinuousConcert(){
   continuousDJ.decks=[makeContinuousDeck(),makeContinuousDeck()];
  }
  await continuousDJ.context.resume();
- continuousDJ.stopped=false;continuousDJ.transitioning=false;continuousDJ.index=0;continuousDJ.active=0;continuousDJ.queue=[...queue];
+ continuousDJ.stopped=false;continuousDJ.transitioning=false;continuousDJ.index=0;continuousDJ.active=0;continuousDJ.queue=[...tracksToPlay];
  const first=continuousDJ.decks[0],second=continuousDJ.decks[1];
  await loadContinuousDeck(first,continuousDJ.queue[0]);
  first.gain.gain.setValueAtTime(1,continuousDJ.context.currentTime);
@@ -1058,13 +1058,32 @@ document.querySelectorAll('[data-artists]').forEach(b=>{
 $('build').onclick=()=>buildConcert(false);
 $('another').onclick=()=>buildConcert(true);
 $('play').onclick=async()=>{
- if(queue.length&&queue.every(t=>t.localAudioId)){
-  try{$('play').disabled=true;continuousStatus('Preparing your concert…');await prepareContinuousConcert()}
-  catch(e){continuousStatus('Could not play this concert: '+e.message)}
-  finally{$('play').disabled=false}
- }else{
-  $('playStatus').textContent='Playback is local-only. This setlist contains source entries that are not saved as local audio on this device.';
+ if(!queue.length){
+  $('playStatus').textContent='Build a concert first, then press Play Concert.';
+  continuousStatus('No concert is ready to play.');
+  return;
  }
+ const playable=queue.filter(t=>t.localAudioId);
+ if(!playable.length){
+  const message='This setlist contains '+queue.length+' tracks, but none has an audio file saved in this browser. Open the recording pool and use “Import this track” to add an audio file from your Files app. JamFlow cannot play metadata-only entries.';
+  $('playStatus').textContent=message;
+  continuousStatus('No locally saved audio found. Import audio for at least one track, then try again.');
+  return;
+ }
+ try{
+  $('play').disabled=true;
+  const skipped=queue.length-playable.length;
+  continuousStatus(skipped?'Preparing '+playable.length+' saved tracks. Skipping '+skipped+' tracks without local audio…':'Preparing your concert…');
+  await prepareContinuousConcert(playable);
+  if(skipped){
+   const note=' Playing '+playable.length+' locally saved tracks; '+skipped+' metadata-only tracks were skipped.';
+   $('playStatus').textContent+=note;
+   continuousStatus('Continuous concert playing. '+playable.length+' saved tracks; '+skipped+' unavailable tracks skipped.');
+  }
+ }catch(e){
+  continuousStatus('Could not play this concert: '+e.message);
+  $('playStatus').textContent='Playback could not start: '+e.message;
+ }finally{$('play').disabled=false}
 };
 $('next').onclick=nextTrack;
 $('previous').onclick=()=>{if(position>0)playPosition(position-1)};
