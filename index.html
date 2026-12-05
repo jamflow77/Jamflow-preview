@@ -794,7 +794,7 @@ async function downloadConcertAudio(identifier,button){
  if(!approved)return;
  activeConcertDownloads.add(identifier);
  if(button){button.disabled=true;button.textContent='Downloading concert…'}
- let saved=0,failed=0,skipped=0,storageFull=false;
+ let saved=0,failed=0,skipped=0,storageFull=false,firstFailure='';
  try{
   for(let i=0;i<pending.length;i++){
    const track=pending[i],size=Number(track.size)||0;
@@ -810,7 +810,8 @@ async function downloadConcertAudio(identifier,button){
     saved++;
    }catch(error){
     failed++;
-    if(/quota|storage|space/i.test(String(error&&error.message||error))){storageFull=true;break;}
+    if(!firstFailure)firstFailure=String(error&&error.message||error);
+    if(/quota|storage|space/i.test(firstFailure)){storageFull=true;break;}
    }
   }
  }finally{
@@ -821,7 +822,7 @@ async function downloadConcertAudio(identifier,button){
   if(button)button.disabled=false;
  }
  const remaining=candidates.filter(t=>!t.localAudioId).length;
- status('Concert import: '+saved+' saved, '+failed+' failed, '+skipped+' files over 200 MB skipped. '+remaining+' remain.'+(storageFull?' Device storage is full.':''));
+ status('Concert import: '+saved+' saved, '+failed+' failed, '+skipped+' files over 200 MB skipped. '+remaining+' remain.'+(storageFull?' Device storage is full.':firstFailure?' First error: '+firstFailure:''));
  $('playStatus').textContent=saved?'Concert audio saved in this browser. Build a jam or press Play Concert.':'No audio files were saved. The source may block browser downloads or device storage may be unavailable.';
 }
 function chooseTrackAudio(track){
