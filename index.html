@@ -282,8 +282,12 @@ function renderDiscoveryLibrary(){
   card.append(title,meta,rights);
   const page=document.createElement('a');page.href='https://archive.org/details/'+encodeURIComponent(id);page.target='_blank';page.rel='noopener noreferrer';page.textContent='Review concert details & recording notes';page.style.color='var(--gold)';page.style.display='inline-block';page.style.margin='8px 0';
   card.append(page);
-  const importConcert=document.createElement('button');importConcert.type='button';importConcert.textContent='Import downloaded audio files';importConcert.onclick=()=>chooseConcertAudio(id);card.append(importConcert);
-  items.forEach(t=>{const line=document.createElement('div');line.className='library-track';const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open original MP3 · '+t.title+' (save to Files)';link.style.color='var(--green)';line.append(link);const importTrack=document.createElement('button');importTrack.type='button';importTrack.textContent=t.localAudioId?'Replace saved audio':'Import this track';importTrack.onclick=()=>chooseTrackAudio(t);line.append(importTrack);card.append(line)});
+  const savedCount=items.filter(t=>t.localAudioId).length;
+  const downloadConcert=document.createElement('button');downloadConcert.type='button';
+  downloadConcert.textContent=savedCount===items.length?'All audio saved in JamFlow':'Download & save concert audio ('+(items.length-savedCount)+' tracks)';
+  downloadConcert.onclick=()=>downloadConcertAudio(id,downloadConcert);
+  card.append(downloadConcert);
+  items.forEach(t=>{const line=document.createElement('div');line.className='library-track';const link=document.createElement('a');link.href=t.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Original MP3 · '+t.title;link.style.color='var(--green)';line.append(link);const importTrack=document.createElement('button');importTrack.textContent=t.localAudioId?'Replace saved audio':'Manual import';importTrack.onclick=()=>chooseTrackAudio(t);line.append(importTrack);card.append(line)});
   host.append(card);
  });
 }
@@ -413,6 +417,7 @@ async function inspectShow(item,artist){
    title,
    filename:f.name,
    url:archiveURL(item.identifier,f.name),
+   size:Number(f.size)||0,
    seconds:seconds(f.length),
    mood:moodOf(title),
    energy:energyOf(title),
@@ -772,6 +777,53 @@ async function deleteLocalAudio(id){
 let activeLocalObjectUrl=null;
 let pendingLocalImportTrack=null;
 let pendingLocalImportConcert=null;
+const activeConcertDownloads=new Set();
+function formatBytes(bytes){
+ if(!Number.isFinite(bytes)||bytes<=0)return 'unknown size';
+ const units=['B','KB','MB','GB'];let value=bytes,index=0;
+ while(value>=1024&&index<units.length-1){value/=1024;index++}
+ return value.toFixed(index?1:0)+' '+units[index];
+}
+async function downloadConcertAudio(identifier,button){
+ if(activeConcertDownloads.has(identifier))return;
+ const candidates=tracks.filter(t=>t.identifier===identifier&&t.url&&t.filename);
+ const pending=candidates.filter(t=>!t.localAudioId);
+ if(!pending.length){status('All '+candidates.length+' MP3 tracks from this concert are already saved in JamFlow.');return;}
+ const estimated=pending.reduce((sum,t)=>sum+(Number(t.size)||0),0);
+ const approved=window.confirm('Download '+pending.length+' MP3 files ('+formatBytes(estimated)+') from this concert into JamFlow on this device?\n\nThis uses device storage and may take time. Continue only if the original recording terms permit your intended private use. Files are saved inside this browser; they are not uploaded or shared.');
+ if(!approved)return;
+ activeConcertDownloads.add(identifier);
+ if(button){button.disabled=true;button.textContent='Downloading concert…'}
+ let saved=0,failed=0,skipped=0,storageFull=false;
+ try{
+  for(let i=0;i<pending.length;i++){
+   const track=pending[i],size=Number(track.size)||0;
+   if(size>200*1024*1024){skipped++;continue}
+   status('Downloading '+(i+1)+' of '+pending.length+': '+track.title);
+   $('poolStatus').textContent='Saving concert audio: '+(i+1)+' of '+pending.length+' tracks. Keep this page open.';
+   try{
+    const response=await fetch(track.url,{mode:'cors',credentials:'omit'});
+    if(!response.ok)throw Error('Download returned HTTP '+response.status);
+    const blob=await response.blob();
+    if(!blob.size)throw Error('The source returned an empty file.');
+    await storeImportedAudio(track,blob);
+    saved++;
+   }catch(error){
+    failed++;
+    if(/quota|storage|space/i.test(String(error&&error.message||error))){storageFull=true;break;}
+   }
+  }
+ }finally{
+  activeConcertDownloads.delete(identifier);
+  updatePool();
+  renderDiscoveryLibrary();
+  if(queue.length)renderConcert();
+  if(button)button.disabled=false;
+ }
+ const remaining=candidates.filter(t=>!t.localAudioId).length;
+ status('Concert import: '+saved+' saved, '+failed+' failed, '+skipped+' files over 200 MB skipped. '+remaining+' remain.'+(storageFull?' Device storage is full.':''));
+ $('playStatus').textContent=saved?'Concert audio saved in this browser. Build a jam or press Play Concert.':'No audio files were saved. The source may block browser downloads or device storage may be unavailable.';
+}
 function chooseTrackAudio(track){
  pendingLocalImportTrack=track;
  pendingLocalImportConcert=null;
