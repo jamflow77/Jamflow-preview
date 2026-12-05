@@ -822,8 +822,7 @@ async function downloadConcertAudio(identifier,button){
  const pending=candidates.filter(t=>!t.localAudioId);
  if(!pending.length){status('All '+candidates.length+' MP3 tracks from this concert are already saved in JamFlow.');return;}
  const estimated=pending.reduce((sum,t)=>sum+(Number(t.size)||0),0);
- const approved=window.confirm('Download '+pending.length+' MP3 files ('+formatBytes(estimated)+') from this concert into JamFlow on this device?\n\nThis uses device storage and may take time. Continue only if the original recording terms permit your intended private use. Files are saved inside this browser; they are not uploaded or shared.');
- if(!approved)return;
+ // No prompt: automatic saving is the intended JamFlow behavior.
  activeConcertDownloads.add(identifier);
  if(button){button.disabled=true;button.textContent='Downloading concert…'}
  let saved=0,failed=0,skipped=0,storageFull=false,firstFailure='';
