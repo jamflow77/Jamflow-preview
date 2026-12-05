@@ -649,9 +649,10 @@ function renderConcert(){
  const artists=new Set(queue.map(t=>t.artist)).size;
 
  const playButton=$('play');
- const allAudioLocal=queue.length>0&&queue.every(t=>!!t.localAudioId);
- playButton.disabled=!allAudioLocal;
- playButton.textContent=allAudioLocal?'Play Private Local Mix ▶':'Local Audio Required';
+ // Allow playback attempts for metadata-based setlists too.
+ // The click handler plays saved local tracks or explains what is missing.
+ playButton.disabled=queue.length===0;
+ playButton.textContent='Play Concert ▶';
 
  $('description').textContent=queue.length+' tracks · approximately '+Math.round(total/60)+' minutes';
  const arc=queue.length>=4?'Opening → development → peak → cooldown':'A compact musical journey';
