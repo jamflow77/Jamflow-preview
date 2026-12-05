@@ -46,19 +46,19 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
 .chips button{font-size:12px;padding:8px 10px}
 .warning{border-left:3px solid var(--gold);padding:9px 12px;color:var(--muted);font-size:12px;margin-top:12px}
-.member-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.local-audio-item{padding:12px 0;border-bottom:1px solid var(--line)}.local-audio-item:last-child{border:0}.local-audio-item .small{margin:3px 0 8px}
-.member-stat{background:#18241c;border:1px solid var(--line);border-radius:10px;padding:12px}
-.member-stat strong{display:block;color:var(--gold);font-size:22px}
-.member-stat span{font-size:12px;color:var(--muted)}
-.member-note{font-size:12px;color:var(--muted);line-height:1.5}
-.member-link{overflow-wrap:anywhere;background:#111a14;border:1px solid var(--line);padding:10px;border-radius:9px;font-size:12px;margin:8px 0}
-.member-actions{display:flex;gap:8px;flex-wrap:wrap}
-.member-actions button{flex:1}
-.member-divider{border:0;border-top:1px solid var(--line);margin:18px 0}
+.local-audio-item{padding:12px 0;border-bottom:1px solid var(--line)}.local-audio-item:last-child{border:0}.local-audio-item .small{margin:3px 0 8px}
+
+
+
+
+
+
+
+
 .consent-row{display:flex;gap:10px;align-items:flex-start;margin:14px 0}
 .consent-row input{width:auto;margin-top:4px;flex:0 0 auto}
 .consent-row label{font-size:13px;font-weight:500;color:var(--muted)}
-@media(max-width:420px){.member-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:420px){}
 </style>
 </head>
 <body>
@@ -189,10 +189,18 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 
 const $=id=>document.getElementById(id);
 const player=$('player');
-const SOURCE_PROVIDERS=Object.freeze({internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,inAppStreaming:false,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'strictly_noncommercial',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''}});
+const SOURCE_PROVIDERS=Object.freeze({internet_archive_live_music_archive:{label:'Internet Archive Live Music Archive',metadataDiscovery:true,inAppStreaming:true,internalPlayback:false,automaticSequencing:false,mixing:false,audioAnalysis:false,policy:'source_hosted',sourcePage:t=>t.identifier?'https://archive.org/details/'+encodeURIComponent(t.identifier):''}});
 function providerIdForTrack(t){if(t.localAudioId)return 'user_authorized_local';if(t.providerId&&SOURCE_PROVIDERS[t.providerId])return t.providerId;return 'internet_archive_live_music_archive';}
 function providerForTrack(t){return SOURCE_PROVIDERS[providerIdForTrack(t)]||null;}
-function canInAppStream(t){return !!(t&&t.localAudioId);}
+function canInAppStream(t){
+ if(t&&t.localAudioId)return true;
+ const p=providerForTrack(t);
+ if(!p||p.inAppStreaming!==true||!t.url)return false;
+ try{
+  const u=new URL(t.url);
+  return u.protocol==='https:'&&(u.hostname==='archive.org'||u.hostname==='www.archive.org')&&u.pathname.startsWith('/download/')&&/\.mp3$/i.test(u.pathname);
+ }catch(e){return false;}
+}
 function canAutoSequence(t){const p=providerForTrack(t);return !!p&&p.internalPlayback===true&&p.automaticSequencing===true;}
 function canMixTracks(a,b){const pa=providerForTrack(a),pb=providerForTrack(b);return !!pa&&!!pb&&pa.internalPlayback===true&&pb.internalPlayback===true&&pa.mixing===true&&pb.mixing===true;}
 function canAnalyzeTrack(t){const p=providerForTrack(t);return !!p&&p.internalPlayback===true&&p.audioAnalysis===true;}
@@ -997,10 +1005,15 @@ async function playPosition(i){
   return;
  }
 
- player.pause();
- player.removeAttribute('src');
- player.load();
- $('playStatus').textContent='This is a metadata-only source entry. JamFlow will not stream it from the Archive. To listen or mix it privately, first save an audio file locally in a way permitted by the recording terms.';
+ if(!canInAppStream(t)){
+  player.pause();player.removeAttribute('src');player.load();
+  $('playStatus').textContent='This recording is not available for in-app playback. Open its original source to review access and recording terms.';
+  openOriginalSource(t);
+  return;
+ }
+ player.src=t.url;
+ $('playStatus').textContent=t.artist+' · '+t.show+' · Streaming from Internet Archive';
+ player.play().catch(()=> $('playStatus').textContent='Press Play on the audio player to start this recording.');
 }
 
 const continuousDJ={context:null,decks:[],active:0,queue:[],index:0,transitioning:false,raf:0,fadeSeconds:5,stopped:true,bridgeNodes:[]};
@@ -1142,39 +1155,13 @@ document.querySelectorAll('[data-artists]').forEach(b=>{
 
 $('build').onclick=()=>buildConcert(false);
 $('another').onclick=()=>buildConcert(true);
-$('play').onclick=async()=>{
+$('play').onclick=()=>{
  if(!queue.length){
   $('playStatus').textContent='Build a concert first, then press Play Concert.';
   continuousStatus('No concert is ready to play.');
   return;
  }
- const missing=queue.filter(t=>!t.localAudioId&&t.url&&t.filename);
- if(missing.length){
-  continuousStatus('Automatically downloading '+missing.length+' missing concert audio files…');
-  try{await autoSaveDiscoveredAudio(missing);saveCache();renderConcert();renderDiscoveryLibrary();}
-  catch(error){continuousStatus('Automatic download failed: '+String(error&&error.message||error));}
- }
- const playable=queue.filter(t=>t.localAudioId);
- if(!playable.length){
-  const message='JamFlow could not save playable audio automatically. The recording source may block downloads, the files may be unavailable, or device storage may be full. Manual import is not required.';
-  $('playStatus').textContent=message;
-  continuousStatus('No audio could be saved automatically. Check download status and device storage.');
-  return;
- }
- try{
-  $('play').disabled=true;
-  const skipped=queue.length-playable.length;
-  continuousStatus(skipped?'Preparing '+playable.length+' saved tracks. Skipping '+skipped+' tracks without local audio…':'Preparing your concert…');
-  await prepareContinuousConcert(playable);
-  if(skipped){
-   const note=' Playing '+playable.length+' locally saved tracks; '+skipped+' metadata-only tracks were skipped.';
-   $('playStatus').textContent+=note;
-   continuousStatus('Continuous concert playing. '+playable.length+' saved tracks; '+skipped+' unavailable tracks skipped.');
-  }
- }catch(e){
-  continuousStatus('Could not play this concert: '+e.message);
-  $('playStatus').textContent='Playback could not start: '+e.message;
- }finally{$('play').disabled=false}
+ playPosition(0);
 };
 $('next').onclick=nextTrack;
 $('previous').onclick=()=>{if(position>0)playPosition(position-1)};
