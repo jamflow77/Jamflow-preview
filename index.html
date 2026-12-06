@@ -40,8 +40,11 @@ button:disabled{opacity:.45}
 .hidden{display:none!important} .library-track{padding:10px 0;border-bottom:1px solid var(--line)} .library-track:last-child{border:0}
 #player{width:100%;margin-top:12px}
 .player-title{font-weight:750}
-.progress{height:5px;background:#344538;border-radius:5px;overflow:hidden;margin:12px 0}
-.progress div{height:100%;width:0;background:var(--gold)}
+.timeline-meta{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;margin:14px 0 5px}
+.progress{display:block;height:9px;background:#344538;border:1px solid #526451;border-radius:9px;overflow:hidden;margin:0 0 14px;min-width:100%;}
+.progress div{display:block;height:100%;width:0;background:var(--gold);border-radius:9px;transition:width .2s linear}
+#mixTimeline{display:block;width:100%;margin:14px 0 10px}
+#mixTimeline[hidden]{display:none!important}
 # setDetails{margin:12px 0}#setDetails summary{color:var(--gold);font-size:13px;font-weight:750;padding:9px 0;cursor:pointer}#setlist{margin-top:6px}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
@@ -160,7 +163,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <h2>Now Playing</h2>
 <div id="nowPlaying" class="player-title">Your concert has not started.</div>
 <p id="playStatus" class="intro">Your DJ is standing by.</p>
-<div class="progress"><div id="progress"></div></div>
+<div id="mixTimeline" aria-label="Concert playback timeline"><div class="timeline-meta"><span id="elapsedTime">0:00 elapsed</span><span id="remainingTime">--:-- remaining</span></div><div class="progress" role="progressbar" aria-label="Mix progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress"></div></div></div>
 <audio id="player" controls preload="none"></audio>
 <input id="localAudioPicker" type="file" accept="audio/*,.mp3,.m4a,.flac,.ogg,.wav" hidden>
 <div class="buttons">
@@ -1168,8 +1171,19 @@ async function playPosition(i){
  player.play().catch(()=> $('playStatus').textContent='Press Play on the audio player to start this recording.');
 }
 
-const continuousDJ={context:null,decks:[],active:0,queue:[],index:0,transitioning:false,raf:0,fadeSeconds:5,stopped:true,bridgeNodes:[]};
+const continuousDJ={context:null,decks:[],active:0,queue:[],index:0,transitioning:false,raf:0,fadeSeconds:5,stopped:true,paused:false,bridgeNodes:[],elapsedBefore:0,totalDuration:0};
 function continuousStatus(message){const el=$('continuousStatus');if(el)el.textContent=message}
+function formatMixTime(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),sec=seconds%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`:`${m}:${String(sec).padStart(2,'0')}`;}
+function updateMixTimeline(){
+ const d=continuousDJ;if(!d.queue.length)return;
+ const deck=d.decks[d.active];
+ const elapsed=Math.min(d.totalDuration,d.elapsedBefore+(deck&&Number.isFinite(deck.audio.currentTime)?deck.audio.currentTime:0));
+ const percent=d.totalDuration>0?Math.max(0,Math.min(100,elapsed/d.totalDuration*100)):0;
+ $('progress').style.width=percent+'%';
+ const bar=$('progress').parentElement;bar.setAttribute('aria-valuenow',String(Math.round(percent)));
+ $('elapsedTime').textContent=formatMixTime(elapsed)+' elapsed';
+ $('remainingTime').textContent='-'+formatMixTime(Math.max(0,d.totalDuration-elapsed))+' remaining';
+}
 function makeContinuousDeck(){
  const audio=new Audio();audio.preload='auto';audio.playsInline=true;
  const source=continuousDJ.context.createMediaElementSource(audio);
@@ -1231,7 +1245,9 @@ async function prepareContinuousConcert(tracksToPlay=queue){
  if(!AudioCtx)throw Error('This browser does not support continuous audio mixing.');
  if(!continuousDJ.context){continuousDJ.context=new AudioCtx();continuousDJ.decks=[makeContinuousDeck(),makeContinuousDeck()];}
  await continuousDJ.context.resume();
- continuousDJ.stopped=false;continuousDJ.paused=false;continuousDJ.transitioning=false;continuousDJ.index=0;continuousDJ.active=0;continuousDJ.queue=[...tracksToPlay];
+ continuousDJ.stopped=false;continuousDJ.paused=false;continuousDJ.transitioning=false;continuousDJ.index=0;continuousDJ.active=0;continuousDJ.elapsedBefore=0;continuousDJ.queue=[...tracksToPlay];
+ continuousDJ.totalDuration=continuousDJ.queue.reduce((sum,t)=>sum+(Number(t.seconds)||480),0)-Math.max(0,continuousDJ.queue.length-1)*continuousDJ.fadeSeconds;
+ $('mixTimeline').hidden=false;$('progress').style.width='0%';$('elapsedTime').textContent='0:00 elapsed';$('remainingTime').textContent='-'+formatMixTime(continuousDJ.totalDuration)+' remaining';
  const first=continuousDJ.decks[0],second=continuousDJ.decks[1];
  continuousStatus('Preparing the first recording and automatically saving any missing eligible audio…');
  if(!await preloadContinuousDeck(first,0))throw Error('JamFlow could not prepare any playable audio for this mix.');
@@ -1274,7 +1290,7 @@ function beginContinuousTransition(){
    if(d.stopped||d.paused)return;
    if(ctx.currentTime-start<duration){d.raf=requestAnimationFrame(finish);return;}
    oldDeck.audio.pause();oldDeck.gain.gain.cancelScheduledValues(ctx.currentTime);oldDeck.gain.gain.setValueAtTime(0,ctx.currentTime);
-   d.active=1-d.active;d.index=nextIndex;d.transitioning=false;
+   d.elapsedBefore+=Math.max(0,oldDeck.audio.duration-duration);d.active=1-d.active;d.index=nextIndex;d.transitioning=false;
    $('nowPlaying').textContent='JamFlow continuous mix · '+(d.index+1)+' of '+d.queue.length;
    if(d.index+1<d.queue.length)preloadContinuousDeck(oldDeck,d.index+1).then(ready=>{if(ready)continuousStatus('Continuous mix · next performance is ready.');else continuousStatus('The remaining recordings could not be prepared.');});
    else continuousStatus('Final performance · bringing the continuous mix to its ending.');
@@ -1297,9 +1313,7 @@ function monitorContinuousConcert(){
  if(deck.audio.ended&&!d.transitioning&&d.index===d.queue.length-1){
   d.stopped=true;$('pauseContinuous').classList.add('hidden');$('stopContinuous').classList.add('hidden');$('player').hidden=false;continuousStatus('Your continuous mix has finished.');
  }
- const estimatedTotal=d.queue.reduce((sum,t)=>sum+(Number(t.seconds)||480),0)-Math.max(0,d.queue.length-1)*d.fadeSeconds;
- const elapsed=d.queue.slice(0,d.index).reduce((sum,t)=>sum+(Number(t.seconds)||480),0)-d.index*d.fadeSeconds+deck.audio.currentTime;
- if(estimatedTotal>0)$('progress').style.width=Math.max(0,Math.min(100,elapsed/estimatedTotal*100))+'%';
+ updateMixTimeline();
 }
 function pauseContinuousConcert(){
  const d=continuousDJ;if(d.stopped||d.paused)return;
@@ -1313,7 +1327,7 @@ async function resumeContinuousConcert(){
  const d=continuousDJ;if(d.stopped||!d.paused)return;
  await d.context.resume();d.paused=false;
  const active=d.decks[d.active];await active.audio.play();
- $('pauseContinuous').textContent='Pause Mix Ⅱ';
+ $('pauseContinuous').textContent='Pause Mix Ⅱ';updateMixTimeline();
  if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
  continuousStatus('Continuous mix resumed.');
 }
@@ -1322,7 +1336,7 @@ function stopContinuousConcert(){
  if(d.raf)cancelAnimationFrame(d.raf);
  d.decks.forEach(deck=>{deck.audio.pause();if(d.context)deck.gain.gain.setValueAtTime(0,d.context.currentTime);deck.ready=false;if(deck.objectUrl){URL.revokeObjectURL(deck.objectUrl);deck.objectUrl=null;}});
  d.bridgeNodes.forEach(node=>{try{if(node.stop)node.stop()}catch(e){}});d.bridgeNodes=[];
- $('pauseContinuous').classList.add('hidden');$('pauseContinuous').textContent='Pause Mix Ⅱ';$('stopContinuous').classList.add('hidden');$('player').hidden=false;
+ $('pauseContinuous').classList.add('hidden');$('pauseContinuous').textContent='Pause Mix Ⅱ';$('stopContinuous').classList.add('hidden');$('player').hidden=false;$('mixTimeline').hidden=true;$('progress').style.width='0%';$('elapsedTime').textContent='0:00 elapsed';$('remainingTime').textContent='--:-- remaining';
  if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';
  continuousStatus('Continuous mix stopped.');
 }
