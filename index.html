@@ -1181,7 +1181,8 @@ function waitForAudioMetadata(audio){
  return new Promise((resolve,reject)=>{
   if(audio.readyState>=1&&Number.isFinite(audio.duration)){resolve();return}
   const ok=()=>{cleanup();resolve()},bad=()=>{cleanup();reject(Error('The audio file could not be read by this browser.'))};
-  const cleanup=()=>{audio.removeEventListener('loadedmetadata',ok);audio.removeEventListener('error',bad)};
+  const timer=setTimeout(()=>{cleanup();reject(Error('The audio file took too long to prepare.'));},20000);
+  const cleanup=()=>{clearTimeout(timer);audio.removeEventListener('loadedmetadata',ok);audio.removeEventListener('error',bad)};
   audio.addEventListener('loadedmetadata',ok,{once:true});audio.addEventListener('error',bad,{once:true});
  });
 }
@@ -1237,7 +1238,7 @@ async function prepareContinuousConcert(tracksToPlay=queue){
  first.gain.gain.cancelScheduledValues(continuousDJ.context.currentTime);first.gain.gain.setValueAtTime(1,continuousDJ.context.currentTime);
  if(continuousDJ.queue.length>1)await preloadContinuousDeck(second,1);
  await first.audio.play();
- $('player').hidden=true;$('pauseContinuous').classList.remove('hidden');$('stopContinuous').classList.remove('hidden');
+ $('player').hidden=true;$('pauseContinuous').textContent='Pause Mix Ⅱ';$('pauseContinuous').classList.remove('hidden');$('stopContinuous').classList.remove('hidden');
  if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:'JamFlow Continuous Mix',artist:'JamFlow AI Concert DJ',album:'Continuous concert'});navigator.mediaSession.playbackState='playing';}catch(e){}}
  $('playStatus').textContent='One continuous mix is playing. JamFlow crossfades between performances automatically.';
  $('nowPlaying').textContent='JamFlow continuous mix · '+continuousDJ.queue.length+' performances';
@@ -1281,7 +1282,7 @@ function beginContinuousTransition(){
   d.raf=requestAnimationFrame(finish);
  }).catch(async error=>{
   d.transitioning=false;markTrackUnplayable(d.queue[nextIndex],error&&error.message||'Could not start audio');
-  d.queue.splice(nextIndex,1);queue=queue.filter(t=>t!==d.queue[nextIndex]);
+  const failedTrack=d.queue[nextIndex];d.queue.splice(nextIndex,1);queue=queue.filter(t=>t!==failedTrack);renderConcert();
   continuousStatus('A recording failed at playback and was skipped. Preparing the next performance…');
   if(d.queue.length>nextIndex)await preloadContinuousDeck(newDeck,nextIndex);
  });
@@ -1321,7 +1322,7 @@ function stopContinuousConcert(){
  if(d.raf)cancelAnimationFrame(d.raf);
  d.decks.forEach(deck=>{deck.audio.pause();if(d.context)deck.gain.gain.setValueAtTime(0,d.context.currentTime);deck.ready=false;if(deck.objectUrl){URL.revokeObjectURL(deck.objectUrl);deck.objectUrl=null;}});
  d.bridgeNodes.forEach(node=>{try{if(node.stop)node.stop()}catch(e){}});d.bridgeNodes=[];
- $('pauseContinuous').classList.add('hidden');$('stopContinuous').classList.add('hidden');$('player').hidden=false;
+ $('pauseContinuous').classList.add('hidden');$('pauseContinuous').textContent='Pause Mix Ⅱ';$('stopContinuous').classList.add('hidden');$('player').hidden=false;
  if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';
  continuousStatus('Continuous mix stopped.');
 }
