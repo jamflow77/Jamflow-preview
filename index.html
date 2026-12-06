@@ -1352,7 +1352,7 @@ if(playContinuousButton){
   finally{playContinuousButton.disabled=false}
  };
 }
-$('pauseContinuous').onclick=()=>{if(continuousDJ.paused)resumeContinuousConcert().catch(e=>continuousStatus(e.message));else pauseContinuousConcert();};
+$('pauseContinuous').onclick=()=>{if(continuousDJ.stopped&&continuousDJ.queue.length)resumeContinuousConcert().catch(e=>continuousStatus(e.message));else if(continuousDJ.paused)resumeContinuousConcert().catch(e=>continuousStatus(e.message));else pauseContinuousConcert();};
 $('stopContinuous').onclick=stopContinuousConcert;
 function nextTrack(){
  if(position>=0&&position<queue.length-1){
