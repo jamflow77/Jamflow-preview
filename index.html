@@ -40,11 +40,11 @@ button:disabled{opacity:.45}
 .hidden{display:none!important} .library-track{padding:10px 0;border-bottom:1px solid var(--line)} .library-track:last-child{border:0}
 #player{width:100%;margin-top:12px}
 .player-title{font-weight:750}
-.timeline-meta{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;margin:14px 0 5px}
-.progress{display:block;height:9px;background:#344538;border:1px solid #526451;border-radius:9px;overflow:hidden;margin:0 0 14px;min-width:100%;}
-.progress div{display:block;height:100%;width:0;background:var(--gold);border-radius:9px;transition:width .2s linear}
-#mixTimeline{display:block;width:100%;margin:14px 0 10px}
-#mixTimeline[hidden]{display:none!important}
+.timeline-meta{display:flex!important;justify-content:space-between;align-items:center;color:#f3e6bd;font-size:13px;font-weight:750;font-variant-numeric:tabular-nums;margin:14px 0 7px}
+.progress{display:block!important;position:relative;height:16px!important;background:#17251b!important;border:2px solid #d1ad55!important;border-radius:10px;overflow:hidden;margin:0 0 16px;min-width:100%;width:100%;box-sizing:border-box}
+.progress div{display:block!important;height:100%;min-height:10px;width:0;background:#e6bd62!important;border-radius:7px;transition:width .2s linear}
+#mixTimeline{display:block!important;visibility:visible!important;opacity:1!important;width:100%;margin:16px 0 12px;padding:10px 12px 2px;background:#26382b;border:1px solid #8b7540;border-radius:10px;box-sizing:border-box}
+#mixTimeline[hidden]{display:block!important;visibility:visible!important}
 # setDetails{margin:12px 0}#setDetails summary{color:var(--gold);font-size:13px;font-weight:750;padding:9px 0;cursor:pointer}#setlist{margin-top:6px}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
@@ -163,7 +163,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <h2>Now Playing</h2>
 <div id="nowPlaying" class="player-title">Your concert has not started.</div>
 <p id="playStatus" class="intro">Your DJ is standing by.</p>
-<div id="mixTimeline" aria-label="Concert playback timeline"><div class="timeline-meta"><span id="elapsedTime">0:00 elapsed</span><span id="remainingTime">--:-- remaining</span></div><div class="progress" role="progressbar" aria-label="Mix progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress"></div></div></div>
+<div id="mixTimeline" aria-label="Concert playback timeline"><div class="timeline-meta"><span>CONCERT PROGRESS</span><span><span id="elapsedTime">0:00 elapsed</span> · <span id="remainingTime">--:-- remaining</span></span></div><div class="progress" role="progressbar" aria-label="Mix progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress"></div></div></div>
 <audio id="player" controls preload="none"></audio>
 <input id="localAudioPicker" type="file" accept="audio/*,.mp3,.m4a,.flac,.ogg,.wav" hidden>
 <div class="buttons">
