@@ -42,6 +42,7 @@ button:disabled{opacity:.45}
 .player-title{font-weight:750}
 .progress{height:5px;background:#344538;border-radius:5px;overflow:hidden;margin:12px 0}
 .progress div{height:100%;width:0;background:var(--gold)}
+# setDetails{margin:12px 0}#setDetails summary{color:var(--gold);font-size:13px;font-weight:750;padding:9px 0;cursor:pointer}#setlist{margin-top:6px}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 .chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
 .chips button{font-size:12px;padding:8px 10px}
@@ -124,10 +125,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <h2>JamFlow Original Set</h2>
 <div id="description" class="intro"></div>
 <div id="summary" class="summary"></div>
-<div id="setlist"></div>
+<details id="setDetails"><summary>See the songs selected for this mix</summary><div id="setlist"></div></details>
 <div class="buttons">
 <button class="primary" id="play">Play Concert ▶</button>
-<button id="stopContinuous" class="hidden">Stop Concert ■</button>
+<button id="pauseContinuous" class="hidden">Pause Mix Ⅱ</button>
+<button id="stopContinuous" class="hidden">Stop Mix ■</button>
 <button id="another">Create Another ↻</button>
 <p id="continuousStatus" class="status">JamFlow handles transitions automatically when your authorized audio is available on this device.</p>
 </div>
@@ -210,10 +212,8 @@ function updateMediaSession(track){
 }
 if('mediaSession' in navigator){
  try{
-  navigator.mediaSession.setActionHandler('play',()=>{
-   if(player.src)player.play().catch(()=>{});
-  });
-  navigator.mediaSession.setActionHandler('pause',()=>player.pause());
+  navigator.mediaSession.setActionHandler('play',()=>{if(!continuousDJ.stopped)resumeContinuousConcert().catch(()=>{});else if(player.src)player.play().catch(()=>{});});
+  navigator.mediaSession.setActionHandler('pause',()=>{pauseContinuousConcert();player.pause();});
   navigator.mediaSession.setActionHandler('previoustrack',()=>{if(position>0)playPosition(position-1)});
   navigator.mediaSession.setActionHandler('nexttrack',()=>nextTrack());
   navigator.mediaSession.setActionHandler('seekbackward',details=>{player.currentTime=Math.max(0,player.currentTime-(details.seekOffset||10))});
@@ -741,12 +741,10 @@ function renderConcert(){
  const artists=new Set(queue.map(t=>t.artist)).size;
 
  const playButton=$('play');
- // Allow playback attempts for metadata-based setlists too.
- // The click handler plays saved local tracks or explains what is missing.
  playButton.disabled=queue.length===0;
- playButton.textContent='Play Concert ▶';
+ playButton.textContent='Play Continuous Mix ▶';
 
- $('description').textContent=queue.length+' tracks · approximately '+Math.round(total/60)+' minutes';
+ $('description').textContent='One continuous mix · '+queue.length+' performances · approximately '+Math.round(total/60)+' minutes';
  const arc=queue.length>=4?'Opening → development → peak → cooldown':'A compact musical journey';
  $('summary').textContent='This set draws from '+shows+' different concerts and '+artists+
  ' artists. '+arc+'. The DJ selected each next track using energy, style, performance variety, and transition compatibility. Different live performances of the same song are allowed.';
@@ -917,15 +915,9 @@ async function buildConcert(isRemix){
    status('Concert ready. '+validation.replaced+' unavailable track'+(validation.replaced===1?' was':'s were')+' replaced'+(validation.omitted?'; '+validation.omitted+' could not be replaced and were left out.':'.'));
   }
 
-  if(isRemix){
-   $('nowPlaying').textContent='New concert ready.';
-   $('playStatus').textContent='Your new setlist is ready. The setlist includes a metadata-based DJ transition plan. Press Play Concert to open the first original source.';
-   status('New concert created. Source playback follows each provider’s permissions.');
-  }else{
-   $('nowPlaying').textContent='New concert ready.';
-   $('playStatus').textContent='Press Play Concert to begin.';
-   status('Your jam is ready. Press Play Concert to begin at the original recording source.');
-  }
+  $('nowPlaying').textContent='Your continuous mix is ready.';
+  $('playStatus').textContent='Press Play Concert to prepare and play one continuous mix. JamFlow will save eligible source audio automatically when needed.';
+  status((isRemix?'New mix created. ':'Your mix is ready. ')+next.length+' verified performances selected for continuous playback.');
 
  }catch(e){
   status('JamFlow: '+e.message);
@@ -1193,36 +1185,63 @@ function waitForAudioMetadata(audio){
   audio.addEventListener('loadedmetadata',ok,{once:true});audio.addEventListener('error',bad,{once:true});
  });
 }
+async function ensureContinuousLocalAudio(track){
+ if(track.localAudioId){
+  const saved=await getLocalAudio(track.localAudioId);
+  if(saved&&saved.blob)return saved;
+  track.localAudioId=null;
+ }
+ if(!canInAppStream(track))throw Error('No eligible downloadable audio source for '+track.title+'.');
+ const response=await fetch(track.url,{mode:'cors',credentials:'omit'});
+ if(!response.ok)throw Error('Download returned HTTP '+response.status+' for '+track.title+'.');
+ const blob=await response.blob();
+ if(!blob.size)throw Error('The source returned an empty audio file for '+track.title+'.');
+ if(blob.size>200*1024*1024)throw Error('The audio file is over JamFlow’s 200 MB per-track limit: '+track.title+'.');
+ await storeImportedAudio(track,blob);
+ return{blob};
+}
 async function loadContinuousDeck(deck,track){
  deck.ready=false;deck.track=track;deck.audio.pause();deck.audio.removeAttribute('src');deck.audio.load();
- const saved=await getLocalAudio(track.localAudioId);
- if(!saved||!saved.blob)throw Error('Missing local audio for '+track.title+'.');
- deck.audio.src=URL.createObjectURL(saved.blob);
+ if(deck.objectUrl){URL.revokeObjectURL(deck.objectUrl);deck.objectUrl=null;}
+ const saved=await ensureContinuousLocalAudio(track);
+ deck.objectUrl=URL.createObjectURL(saved.blob);
+ deck.audio.src=deck.objectUrl;
  await waitForAudioMetadata(deck.audio);
  deck.ready=true;
  return deck;
 }
+async function preloadContinuousDeck(deck,index){
+ const d=continuousDJ;
+ while(index<d.queue.length){
+  const candidate=d.queue[index];
+  try{await loadContinuousDeck(deck,candidate);return true;}
+  catch(error){
+   markTrackUnplayable(candidate,error&&error.message||'Audio preparation failed');
+   d.queue.splice(index,1);
+   if(queue.includes(candidate)){queue=queue.filter(t=>t!==candidate);renderConcert();}
+   continuousStatus('Skipping an unavailable recording and preparing the next one…');
+  }
+ }
+ deck.ready=false;deck.track=null;return false;
+}
 async function prepareContinuousConcert(tracksToPlay=queue){
  if(!tracksToPlay.length)throw Error('Build a concert first.');
- if(tracksToPlay.some(t=>!t.localAudioId))throw Error('The selected playback tracks must be stored locally on this device.');
  const AudioCtx=window.AudioContext||window.webkitAudioContext;
  if(!AudioCtx)throw Error('This browser does not support continuous audio mixing.');
- if(!continuousDJ.context){
-  continuousDJ.context=new AudioCtx();
-  continuousDJ.decks=[makeContinuousDeck(),makeContinuousDeck()];
- }
+ if(!continuousDJ.context){continuousDJ.context=new AudioCtx();continuousDJ.decks=[makeContinuousDeck(),makeContinuousDeck()];}
  await continuousDJ.context.resume();
- continuousDJ.stopped=false;continuousDJ.transitioning=false;continuousDJ.index=0;continuousDJ.active=0;continuousDJ.queue=[...tracksToPlay];
+ continuousDJ.stopped=false;continuousDJ.paused=false;continuousDJ.transitioning=false;continuousDJ.index=0;continuousDJ.active=0;continuousDJ.queue=[...tracksToPlay];
  const first=continuousDJ.decks[0],second=continuousDJ.decks[1];
- await loadContinuousDeck(first,continuousDJ.queue[0]);
- first.gain.gain.setValueAtTime(1,continuousDJ.context.currentTime);
- if(continuousDJ.queue.length>1)await loadContinuousDeck(second,continuousDJ.queue[1]);
+ continuousStatus('Preparing the first recording and automatically saving any missing eligible audio…');
+ if(!await preloadContinuousDeck(first,0))throw Error('JamFlow could not prepare any playable audio for this mix.');
+ first.gain.gain.cancelScheduledValues(continuousDJ.context.currentTime);first.gain.gain.setValueAtTime(1,continuousDJ.context.currentTime);
+ if(continuousDJ.queue.length>1)await preloadContinuousDeck(second,1);
  await first.audio.play();
- if(continuousDJ.queue.length>1)continuousStatus('Continuous concert playing · '+continuousDJ.queue[0].title+' → '+continuousDJ.queue[1].title);
- else continuousStatus('Playing as one continuous track · only one song in this set.');
- $('stopContinuous').classList.remove('hidden');
- $('playStatus').textContent='JamFlow continuous concert is playing. Songs flow automatically without separate play commands.';
- $('nowPlaying').textContent='Continuous concert · song 1 of '+continuousDJ.queue.length;
+ $('player').hidden=true;$('pauseContinuous').classList.remove('hidden');$('stopContinuous').classList.remove('hidden');
+ if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:'JamFlow Continuous Mix',artist:'JamFlow AI Concert DJ',album:'Continuous concert'});navigator.mediaSession.playbackState='playing';}catch(e){}}
+ $('playStatus').textContent='One continuous mix is playing. JamFlow crossfades between performances automatically.';
+ $('nowPlaying').textContent='JamFlow continuous mix · '+continuousDJ.queue.length+' performances';
+ continuousStatus(continuousDJ.queue.length>1?'Continuous mix playing · next transition prepared.':'Continuous mix playing · one performance in this set.');
 }
 function playGeneratedInstrumentalBridge(previous,next,duration){
  const d=continuousDJ,ctx=d.context;
@@ -1236,53 +1255,75 @@ function playGeneratedInstrumentalBridge(previous,next,duration){
  const nodes=[];
  notes.forEach((midi,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=i===3?'sine':'triangle';osc.frequency.value=440*Math.pow(2,(midi-69)/12);gain.gain.value=i===3?.42:.2;osc.connect(gain);gain.connect(master);osc.start(now);osc.stop(now+span+.05);nodes.push(osc,gain)});
  d.bridgeNodes.push(master,...nodes);
- continuousStatus('JamFlow is blending the next performance.');
+ continuousStatus('Experimental tonal bridge + crossfade between performances.');
 }
 function beginContinuousTransition(){
- const d=continuousDJ;if(d.stopped||d.transitioning)return;
- const nextIndex=d.index+1;if(nextIndex>=d.queue.length){continuousStatus('Continuous concert complete.');d.stopped=true;$('stopContinuous').classList.add('hidden');return}
- const oldDeck=d.decks[d.active],newDeck=d.decks[1-d.active];
- if(!newDeck.ready)return;
- d.transitioning=true;
- const ctx=d.context,start=ctx.currentTime,duration=Math.min(d.fadeSeconds,Math.max(1,oldDeck.audio.duration-oldDeck.audio.currentTime));
+ const d=continuousDJ;if(d.stopped||d.paused||d.transitioning)return;
+ const nextIndex=d.index+1;if(nextIndex>=d.queue.length){continuousStatus('Continuous mix complete.');d.stopped=true;$('pauseContinuous').classList.add('hidden');$('stopContinuous').classList.add('hidden');return;}
+ const oldDeck=d.decks[d.active],newDeck=d.decks[1-d.active];if(!newDeck.ready)return;
+ d.transitioning=true;const ctx=d.context,start=ctx.currentTime,duration=Math.min(d.fadeSeconds,Math.max(1,oldDeck.audio.duration-oldDeck.audio.currentTime));
  playGeneratedInstrumentalBridge(d.queue[d.index],d.queue[nextIndex],duration);
- newDeck.audio.currentTime=0;
- newDeck.gain.gain.cancelScheduledValues(start);newDeck.gain.gain.setValueAtTime(0,start);
+ newDeck.audio.currentTime=0;newDeck.gain.gain.cancelScheduledValues(start);newDeck.gain.gain.setValueAtTime(0,start);
  newDeck.audio.play().then(()=>{
+  const count=128,oldCurve=new Float32Array(count),newCurve=new Float32Array(count);
+  for(let i=0;i<count;i++){const ratio=i/(count-1);oldCurve[i]=Math.cos(ratio*Math.PI/2);newCurve[i]=Math.sin(ratio*Math.PI/2);}
+  oldDeck.gain.gain.cancelScheduledValues(start);newDeck.gain.gain.cancelScheduledValues(start);
+  oldDeck.gain.gain.setValueCurveAtTime(oldCurve,start,duration);newDeck.gain.gain.setValueCurveAtTime(newCurve,start,duration);
   const finish=()=>{
-   if(d.stopped)return;
-   const elapsed=(ctx.currentTime-start)/duration,ratio=Math.min(1,elapsed);
-   oldDeck.gain.gain.setValueAtTime(Math.cos(ratio*Math.PI/2),ctx.currentTime);
-   newDeck.gain.gain.setValueAtTime(Math.sin(ratio*Math.PI/2),ctx.currentTime);
-   if(ratio<1){d.raf=requestAnimationFrame(finish);return}
-   oldDeck.audio.pause();oldDeck.gain.gain.setValueAtTime(0,ctx.currentTime);
+   if(d.stopped||d.paused)return;
+   if(ctx.currentTime-start<duration){d.raf=requestAnimationFrame(finish);return;}
+   oldDeck.audio.pause();oldDeck.gain.gain.cancelScheduledValues(ctx.currentTime);oldDeck.gain.gain.setValueAtTime(0,ctx.currentTime);
    d.active=1-d.active;d.index=nextIndex;d.transitioning=false;
-   $('nowPlaying').textContent='Continuous concert · song '+(d.index+1)+' of '+d.queue.length+' · '+d.queue[d.index].title;
-   if(d.index+1<d.queue.length){
-    const upcoming=d.queue[d.index+1];
-    loadContinuousDeck(oldDeck,upcoming).then(()=>continuousStatus('Continuous concert · now '+d.queue[d.index].title+' · next '+upcoming.title)).catch(e=>continuousStatus(e.message));
-   }else continuousStatus('Final song · bringing the concert to its ending.');
+   $('nowPlaying').textContent='JamFlow continuous mix · '+(d.index+1)+' of '+d.queue.length;
+   if(d.index+1<d.queue.length)preloadContinuousDeck(oldDeck,d.index+1).then(ready=>{if(ready)continuousStatus('Continuous mix · next performance is ready.');else continuousStatus('The remaining recordings could not be prepared.');});
+   else continuousStatus('Final performance · bringing the continuous mix to its ending.');
   };
   d.raf=requestAnimationFrame(finish);
- }).catch(e=>{d.transitioning=false;continuousStatus('Could not start the next song: '+e.message)});
+ }).catch(async error=>{
+  d.transitioning=false;markTrackUnplayable(d.queue[nextIndex],error&&error.message||'Could not start audio');
+  d.queue.splice(nextIndex,1);queue=queue.filter(t=>t!==d.queue[nextIndex]);
+  continuousStatus('A recording failed at playback and was skipped. Preparing the next performance…');
+  if(d.queue.length>nextIndex)await preloadContinuousDeck(newDeck,nextIndex);
+ });
 }
 function monitorContinuousConcert(){
- const d=continuousDJ;if(d.stopped||!d.decks.length)return;
+ const d=continuousDJ;if(d.stopped||d.paused||!d.decks.length)return;
  const deck=d.decks[d.active];
  if(!d.transitioning&&d.index<d.queue.length-1&&deck.ready&&Number.isFinite(deck.audio.duration)){
   const remaining=deck.audio.duration-deck.audio.currentTime;
-  if(remaining<=d.fadeSeconds+0.4&&d.decks[1-d.active].ready)beginContinuousTransition();
+  if(remaining<=d.fadeSeconds+0.5&&d.decks[1-d.active].ready)beginContinuousTransition();
  }
  if(deck.audio.ended&&!d.transitioning&&d.index===d.queue.length-1){
-  d.stopped=true;$('stopContinuous').classList.add('hidden');continuousStatus('Your continuous concert has finished.');
+  d.stopped=true;$('pauseContinuous').classList.add('hidden');$('stopContinuous').classList.add('hidden');$('player').hidden=false;continuousStatus('Your continuous mix has finished.');
  }
+ const estimatedTotal=d.queue.reduce((sum,t)=>sum+(Number(t.seconds)||480),0)-Math.max(0,d.queue.length-1)*d.fadeSeconds;
+ const elapsed=d.queue.slice(0,d.index).reduce((sum,t)=>sum+(Number(t.seconds)||480),0)-d.index*d.fadeSeconds+deck.audio.currentTime;
+ if(estimatedTotal>0)$('progress').style.width=Math.max(0,Math.min(100,elapsed/estimatedTotal*100))+'%';
+}
+function pauseContinuousConcert(){
+ const d=continuousDJ;if(d.stopped||d.paused)return;
+ d.paused=true;d.decks.forEach(deck=>deck.audio.pause());
+ if(d.raf)cancelAnimationFrame(d.raf);d.transitioning=false;
+ $('pauseContinuous').textContent='Resume Mix ▶';
+ if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
+ continuousStatus('Mix paused. Press Resume Mix or use the Lock Screen play control.');
+}
+async function resumeContinuousConcert(){
+ const d=continuousDJ;if(d.stopped||!d.paused)return;
+ await d.context.resume();d.paused=false;
+ const active=d.decks[d.active];await active.audio.play();
+ $('pauseContinuous').textContent='Pause Mix Ⅱ';
+ if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
+ continuousStatus('Continuous mix resumed.');
 }
 function stopContinuousConcert(){
- const d=continuousDJ;d.stopped=true;d.transitioning=false;
+ const d=continuousDJ;d.stopped=true;d.paused=false;d.transitioning=false;
  if(d.raf)cancelAnimationFrame(d.raf);
- d.decks.forEach(deck=>{deck.audio.pause();deck.gain.gain.setValueAtTime(0,d.context.currentTime)});
+ d.decks.forEach(deck=>{deck.audio.pause();if(d.context)deck.gain.gain.setValueAtTime(0,d.context.currentTime);deck.ready=false;if(deck.objectUrl){URL.revokeObjectURL(deck.objectUrl);deck.objectUrl=null;}});
  d.bridgeNodes.forEach(node=>{try{if(node.stop)node.stop()}catch(e){}});d.bridgeNodes=[];
- $('stopContinuous').classList.add('hidden');continuousStatus('Continuous concert stopped.');
+ $('pauseContinuous').classList.add('hidden');$('stopContinuous').classList.add('hidden');$('player').hidden=false;
+ if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';
+ continuousStatus('Continuous mix stopped.');
 }
 setInterval(monitorContinuousConcert,200);
 // Optional legacy control: the current page has no #playContinuous element.
@@ -1295,6 +1336,7 @@ if(playContinuousButton){
   finally{playContinuousButton.disabled=false}
  };
 }
+$('pauseContinuous').onclick=()=>{if(continuousDJ.paused)resumeContinuousConcert().catch(e=>continuousStatus(e.message));else pauseContinuousConcert();};
 $('stopContinuous').onclick=stopContinuousConcert;
 function nextTrack(){
  if(position>=0&&position<queue.length-1){
@@ -1315,13 +1357,12 @@ document.querySelectorAll('[data-artists]').forEach(b=>{
 
 $('build').onclick=()=>buildConcert(false);
 $('another').onclick=()=>buildConcert(true);
-$('play').onclick=()=>{
- if(!queue.length){
-  $('playStatus').textContent='Build a concert first, then press Play Concert.';
-  continuousStatus('No concert is ready to play.');
-  return;
- }
- playPosition(0);
+$('play').onclick=async()=>{
+ if(!queue.length){$('playStatus').textContent='Build a concert first, then press Play Concert.';continuousStatus('No concert is ready to play.');return;}
+ $('play').disabled=true;continuousStatus('Preparing your one-piece continuous mix…');
+ try{if(!continuousDJ.stopped)stopContinuousConcert();await prepareContinuousConcert(queue);}
+ catch(error){continuousStatus('Could not start the continuous mix: '+(error&&error.message||error));$('playStatus').textContent='JamFlow could not prepare every selected recording. Try building another mix or discovering more eligible audio.';}
+ finally{$('play').disabled=false;}
 };
 $('next').onclick=nextTrack;
 $('previous').onclick=()=>{if(position>0)playPosition(position-1)};
