@@ -218,8 +218,8 @@ if('mediaSession' in navigator){
  try{
   navigator.mediaSession.setActionHandler('play',()=>{if(!continuousDJ.stopped)resumeContinuousConcert().catch(()=>{});else if(player.src)player.play().catch(()=>{});});
   navigator.mediaSession.setActionHandler('pause',()=>{pauseContinuousConcert();player.pause();});
-  navigator.mediaSession.setActionHandler('previoustrack',()=>{if(position>0)playPosition(position-1)});
-  navigator.mediaSession.setActionHandler('nexttrack',()=>nextTrack());
+  navigator.mediaSession.setActionHandler('previoustrack',()=>{if(continuousDJ.singleBlob)player.currentTime=Math.max(0,player.currentTime-10);else if(position>0)playPosition(position-1)});
+  navigator.mediaSession.setActionHandler('nexttrack',()=>{if(continuousDJ.singleBlob&&Number.isFinite(player.duration))player.currentTime=Math.min(player.duration,player.currentTime+10);else nextTrack()});
   navigator.mediaSession.setActionHandler('seekbackward',details=>{player.currentTime=Math.max(0,player.currentTime-(details.seekOffset||10))});
   navigator.mediaSession.setActionHandler('seekforward',details=>{if(Number.isFinite(player.duration))player.currentTime=Math.min(player.duration,player.currentTime+(details.seekOffset||10))});
   navigator.mediaSession.setActionHandler('seekto',details=>{if(Number.isFinite(player.duration)&&Number.isFinite(details.seekTime))player.currentTime=Math.max(0,Math.min(player.duration,details.seekTime))});
@@ -1215,7 +1215,7 @@ async function playPosition(i){
  player.play().catch(()=> $('playStatus').textContent='Press Play on the audio player to start this recording.');
 }
 
-const continuousDJ={context:null,decks:[],active:0,queue:[],index:0,transitioning:false,raf:0,fadeSeconds:5,stopped:true,paused:false,bridgeNodes:[],elapsedBefore:0,totalDuration:0,iosDirect:false};
+const continuousDJ={context:null,decks:[],active:0,queue:[],index:0,transitioning:false,raf:0,fadeSeconds:5,stopped:true,paused:false,bridgeNodes:[],elapsedBefore:0,totalDuration:0,iosDirect:false,singleBlob:false,combinedObjectUrl:null};
 function requiresIOSDirectAudio(){return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
 async function advanceIOSDirectTrack(){
  const d=continuousDJ,deck=d.decks[0];
@@ -1242,14 +1242,63 @@ async function advanceIOSDirectTrack(){
 function continuousStatus(message){const el=$('continuousStatus');if(el)el.textContent=message}
 function formatMixTime(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),sec=seconds%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`:`${m}:${String(sec).padStart(2,'0')}`;}
 function updateMixTimeline(){
- const d=continuousDJ;if(!d.queue.length)return;
- const deck=d.decks[d.active];
- const elapsed=Math.min(d.totalDuration,d.elapsedBefore+(deck&&Number.isFinite(deck.audio.currentTime)?deck.audio.currentTime:0));
+ const d=continuousDJ;if(!d.singleBlob||!d.queue.length)return;
+ const duration=Number.isFinite(player.duration)&&player.duration>0?player.duration:d.totalDuration;
+ if(duration>0)d.totalDuration=duration;
+ const elapsed=Math.min(d.totalDuration,Number(player.currentTime)||0);
  const percent=d.totalDuration>0?Math.max(0,Math.min(100,elapsed/d.totalDuration*100)):0;
  $('progress').style.width=percent+'%';
  const bar=$('progress').parentElement;bar.setAttribute('aria-valuenow',String(Math.round(percent)));
  $('elapsedTime').textContent=formatMixTime(elapsed)+' elapsed';
  $('remainingTime').textContent='-'+formatMixTime(Math.max(0,d.totalDuration-elapsed))+' remaining';
+}
+async function mp3Payload(blob){
+ let start=0,end=blob.size;
+ const head=new Uint8Array(await blob.slice(0,10).arrayBuffer());
+ if(head.length>=10&&head[0]===0x49&&head[1]===0x44&&head[2]===0x33){
+  const tagSize=((head[6]&0x7f)<<21)|((head[7]&0x7f)<<14)|((head[8]&0x7f)<<7)|(head[9]&0x7f);
+  start=10+tagSize+((head[5]&0x10)?10:0);
+ }
+ if(end-start>=128){
+  const tail=new Uint8Array(await blob.slice(end-128,end).arrayBuffer());
+  if(tail[0]===0x54&&tail[1]===0x41&&tail[2]===0x47)end-=128;
+ }
+ if(end<=start)throw Error('A saved MP3 contains no audio frames.');
+ return blob.slice(start,end);
+}
+async function prepareContinuousConcert(tracksToPlay=queue){
+ if(!tracksToPlay.length)throw Error('Build a concert first.');
+ stopContinuousConcert();
+ const d=continuousDJ;d.singleBlob=true;d.stopped=false;d.paused=false;d.transitioning=false;
+ d.queue=[...tracksToPlay];d.index=0;d.active=0;d.elapsedBefore=0;
+ d.totalDuration=d.queue.reduce((sum,t)=>sum+(Number(t.seconds)||480),0);
+ $('mixTimeline').hidden=false;$('mixTimeline').setAttribute('data-playback-state','preparing');
+ $('progress').style.width='0%';$('elapsedTime').textContent='0:00 elapsed';
+ $('remainingTime').textContent='-'+formatMixTime(d.totalDuration)+' remaining';
+ continuousStatus('Building one continuous MP3 from your saved concert recordings…');
+ const parts=[];
+ for(let i=0;i<d.queue.length;i++){
+  const track=d.queue[i];
+  continuousStatus('Combining recording '+(i+1)+' of '+d.queue.length+': '+(track.title||'Live performance'));
+  const saved=await ensureContinuousLocalAudio(track);
+  if(!saved||!saved.blob)throw Error('The saved audio is missing for '+track.title+'.');
+  if(!/mp3|mpeg/i.test(String(saved.type||saved.blob.type||track.filename||''))&&!/\.mp3$/i.test(String(track.filename||'')))throw Error('The single-file concert builder currently requires MP3 recordings. Unsupported file: '+track.title+'.');
+  parts.push(await mp3Payload(saved.blob));
+ }
+ const combined=new Blob(parts,{type:'audio/mpeg'});
+ if(!combined.size)throw Error('JamFlow could not assemble the continuous audio file.');
+ player.pause();player.removeAttribute('src');player.load();
+ if(d.combinedObjectUrl)URL.revokeObjectURL(d.combinedObjectUrl);
+ d.combinedObjectUrl=URL.createObjectURL(combined);player.src=d.combinedObjectUrl;player.preload='auto';player.hidden=false;
+ await waitForAudioMetadata(player);
+ if(!Number.isFinite(player.duration)||player.duration<=0)throw Error('The browser could not read the combined concert file.');
+ d.totalDuration=player.duration;await player.play();
+ $('pauseContinuous').textContent='Pause Mix Ⅱ';$('pauseContinuous').classList.remove('hidden');$('stopContinuous').classList.remove('hidden');
+ $('mixTimeline').setAttribute('data-playback-state','playing');$('previous').hidden=true;$('next').hidden=true;
+ if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:'JamFlow — Continuous Concert',artist:'JamFlow AI Concert DJ',album:d.queue.length+' performances · one audio file'});navigator.mediaSession.playbackState='playing';if(typeof navigator.mediaSession.setPositionState==='function')navigator.mediaSession.setPositionState({duration:player.duration,playbackRate:player.playbackRate||1,position:player.currentTime||0});}catch(e){}}
+ $('nowPlaying').textContent='One continuous concert · '+d.queue.length+' performances';
+ $('playStatus').textContent='One combined audio file is playing. Individual recordings no longer switch the player.';
+ continuousStatus('One continuous MP3 is playing · '+d.queue.length+' performances combined into a single player timeline.');updateMixTimeline();
 }
 function makeContinuousDeck(){
  const audio=new Audio();audio.preload='auto';audio.playsInline=true;
@@ -1376,57 +1425,26 @@ function beginContinuousTransition(){
   if(d.queue.length>nextIndex)await preloadContinuousDeck(newDeck,nextIndex);
  });
 }
-function monitorContinuousConcert(){
- const d=continuousDJ;if(d.stopped||d.paused||!d.decks.length)return;
- if(d.iosDirect){updateMixTimeline();return;}
- const deck=d.decks[d.active];
- if(!d.transitioning&&d.index<d.queue.length-1&&deck.ready&&Number.isFinite(deck.audio.duration)){
-  const remaining=deck.audio.duration-deck.audio.currentTime;
-  if(remaining<=d.fadeSeconds+0.5&&d.decks[1-d.active].ready)beginContinuousTransition();
- }
- if(deck.audio.ended&&!d.transitioning&&d.index===d.queue.length-1){
-  d.stopped=true;$('progress').style.width='100%';$('elapsedTime').textContent=formatMixTime(d.totalDuration)+' elapsed';$('remainingTime').textContent='0:00 remaining';$('pauseContinuous').textContent='Play Again ▶';$('pauseContinuous').classList.remove('hidden');$('stopContinuous').classList.add('hidden');$('player').hidden=false;continuousStatus('Your continuous mix has finished.');
- }
- updateMixTimeline();
-}
+function monitorContinuousConcert(){if(continuousDJ.singleBlob&&!continuousDJ.stopped)updateMixTimeline();}
 function pauseContinuousConcert(){
- const d=continuousDJ;if(d.stopped||d.paused)return;
- d.paused=true;d.decks.forEach(deck=>deck.audio.pause());
- if(d.raf)cancelAnimationFrame(d.raf);d.transitioning=false;
- $('pauseContinuous').textContent='Resume Mix ▶';
- if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
- continuousStatus('Mix paused. Press Resume Mix or use the Lock Screen play control.');
+ const d=continuousDJ;if(d.stopped||d.paused)return;d.paused=true;player.pause();
+ $('pauseContinuous').textContent='Resume Mix ▶';if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
+ continuousStatus('Single-file concert paused. Press Resume Mix or use the Lock Screen play control.');
 }
 async function resumeContinuousConcert(){
- const d=continuousDJ;if(d.stopped||!d.paused)return;
- if(d.context)await d.context.resume();d.paused=false;
- const active=d.decks[d.active];await active.audio.play();
- $('pauseContinuous').textContent='Pause Mix Ⅱ';$('mixTimeline').setAttribute('data-playback-state','playing');updateMixTimeline();
- if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
- continuousStatus('Continuous mix resumed.');
+ const d=continuousDJ;if(d.stopped||!d.paused)return;d.paused=false;await player.play();
+ $('pauseContinuous').textContent='Pause Mix Ⅱ';$('mixTimeline').setAttribute('data-playback-state','playing');
+ if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';continuousStatus('Single-file concert resumed.');
 }
 function stopContinuousConcert(){
- const d=continuousDJ;d.stopped=true;d.paused=false;d.transitioning=false;
- if(d.raf)cancelAnimationFrame(d.raf);
- d.decks.forEach(deck=>{deck.audio.pause();if(deck.gain&&d.context)deck.gain.gain.setValueAtTime(0,d.context.currentTime);deck.ready=false;if(deck.objectUrl){URL.revokeObjectURL(deck.objectUrl);deck.objectUrl=null;}});
- d.bridgeNodes.forEach(node=>{try{if(node.stop)node.stop()}catch(e){}});d.bridgeNodes=[];
- $('pauseContinuous').classList.add('hidden');$('pauseContinuous').textContent='Pause Mix Ⅱ';$('stopContinuous').classList.add('hidden');$('player').hidden=false;$('mixTimeline').hidden=false;$('mixTimeline').setAttribute('data-playback-state','stopped');$('progress').style.width='0%';$('elapsedTime').textContent='0:00 elapsed';$('remainingTime').textContent='--:-- remaining';
- if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';
- continuousStatus('Continuous mix stopped.');
+ const d=continuousDJ;d.stopped=true;d.paused=false;d.transitioning=false;player.pause();player.removeAttribute('src');player.load();
+ if(d.combinedObjectUrl){URL.revokeObjectURL(d.combinedObjectUrl);d.combinedObjectUrl=null;}d.singleBlob=false;
+ $('pauseContinuous').classList.add('hidden');$('pauseContinuous').textContent='Pause Mix Ⅱ';$('stopContinuous').classList.add('hidden');$('player').hidden=false;
+ $('previous').hidden=false;$('next').hidden=false;$('mixTimeline').hidden=false;$('mixTimeline').setAttribute('data-playback-state','stopped');
+ $('progress').style.width='0%';$('elapsedTime').textContent='0:00 elapsed';$('remainingTime').textContent='--:-- remaining';
+ if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';continuousStatus('Continuous concert stopped.');
 }
 setInterval(monitorContinuousConcert,200);
-// Optional legacy control: the current page has no #playContinuous element.
-// Guard it so a missing optional button cannot stop the rest of the app from initializing.
-const playContinuousButton=$('playContinuous');
-if(playContinuousButton){
- playContinuousButton.onclick=async()=>{
-  try{playContinuousButton.disabled=true;continuousStatus('Preparing your continuous concert…');await prepareContinuousConcert()}
-  catch(e){continuousStatus('Could not prepare continuous concert: '+e.message)}
-  finally{playContinuousButton.disabled=false}
- };
-}
-$('pauseContinuous').onclick=()=>{if(continuousDJ.stopped&&continuousDJ.queue.length)resumeContinuousConcert().catch(e=>continuousStatus(e.message));else if(continuousDJ.paused)resumeContinuousConcert().catch(e=>continuousStatus(e.message));else pauseContinuousConcert();};
-$('stopContinuous').onclick=stopContinuousConcert;
 function nextTrack(){
  if(position>=0&&position<queue.length-1){
   playPosition(position+1);
@@ -1456,9 +1474,10 @@ $('play').onclick=async()=>{
 $('next').onclick=nextTrack;
 $('previous').onclick=()=>{if(position>0)playPosition(position-1)};
 
-player.onended=nextTrack;
+player.onended=()=>{if(continuousDJ.singleBlob){continuousDJ.stopped=true;continuousDJ.paused=false;$('progress').style.width='100%';$('elapsedTime').textContent=formatMixTime(player.duration)+' elapsed';$('remainingTime').textContent='0:00 remaining';$('pauseContinuous').textContent='Play Again ▶';$('stopContinuous').classList.add('hidden');if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';continuousStatus('Your one-file concert has finished.');}else nextTrack();};
 
 player.onerror=()=>{
+ if(continuousDJ.singleBlob){continuousStatus('The combined concert file could not be decoded by this browser. Try rebuilding the concert from MP3 recordings.');return;}
  const failedIndex=position;
  const failedTrack=queue[failedIndex];
  if(!failedTrack||failedIndex<0)return;
@@ -1468,6 +1487,7 @@ player.onerror=()=>{
 };
 
 player.ontimeupdate=()=>{
+ if(continuousDJ.singleBlob){updateMixTimeline();return;}
  if(player.duration){
   $('progress').style.width=(player.currentTime/player.duration*100)+'%';
  }
