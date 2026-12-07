@@ -829,12 +829,16 @@ async function autoCheckRecordingPool(limit=24){
  const pendingDownloads=tracks.filter(t=>!t.localAudioId&&!t.djExcluded&&!t.playbackFailed&&
   !isKnownFailure(t)&&t.url&&t.filename&&canInAppStream(t)).slice(0,limit);
  if(pendingDownloads.length)await autoSaveDiscoveredAudio(pendingDownloads);
+ const fullAuditNeeded=localStorage.getItem('jamflow_full_library_audit_v1')!=='1';
  const candidates=tracks.filter(t=>!t.djExcluded&&t.localAudioId&&
-  (!t.playbackCertified||!t.playbackCheckedAt||
+  (fullAuditNeeded||!t.playbackCertified||!t.playbackCheckedAt||
    !Number.isFinite(Date.parse(t.playbackCheckedAt))||
    Date.now()-Date.parse(t.playbackCheckedAt)>=7*24*60*60*1000)
  );
- if(!candidates.length){updatePool();renderDiscoveryLibrary();return}
+ if(!candidates.length){
+  if(fullAuditNeeded)localStorage.setItem('jamflow_full_library_audit_v1','1');
+  updatePool();renderDiscoveryLibrary();return
+ }
  let passed=0,failed=0,checked=0;
  for(let start=0;start<candidates.length;start+=limit){
   const batch=candidates.slice(start,start+limit);
@@ -856,6 +860,7 @@ async function autoCheckRecordingPool(limit=24){
   updatePool();renderDiscoveryLibrary();
   status('Checking saved recordings: '+checked+' of '+candidates.length+' reviewed; '+failed+' failed files removed.');
  }
+ if(fullAuditNeeded)localStorage.setItem('jamflow_full_library_audit_v1','1');
  status('Library check complete: '+passed+' playable files passed; '+failed+' failed files removed.');
 }
 
