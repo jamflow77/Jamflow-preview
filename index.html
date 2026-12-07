@@ -1427,17 +1427,47 @@ function beginContinuousTransition(){
 }
 function monitorContinuousConcert(){if(continuousDJ.singleBlob&&!continuousDJ.stopped)updateMixTimeline();}
 function pauseContinuousConcert(){
- const d=continuousDJ;if(d.stopped||d.paused)return;d.paused=true;player.pause();
- $('pauseContinuous').textContent='Resume Mix ▶';if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
- continuousStatus('Single-file concert paused. Press Resume Mix or use the Lock Screen play control.');
+ const d=continuousDJ;if(d.stopped||d.paused)return;
+ d.paused=true;
+ // iPhone/iPad uses the active deck directly for background audio; desktop
+ // uses the single combined audio element. Pause the element that is audible.
+ if(d.iosDirect){d.decks.forEach(deck=>{if(deck&&deck.audio)deck.audio.pause();});}
+ else{player.pause();}
+ if(d.context&&d.context.state==='running')d.context.suspend().catch(()=>{});
+ if(d.raf){cancelAnimationFrame(d.raf);d.raf=0;}
+ $('pauseContinuous').textContent='Resume Mix ▶';
+ $('mixTimeline').setAttribute('data-playback-state','paused');
+ if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
+ continuousStatus('Concert paused. Press Resume Mix or use the Lock Screen play control.');
 }
 async function resumeContinuousConcert(){
- const d=continuousDJ;if(d.stopped||!d.paused)return;d.paused=false;await player.play();
- $('pauseContinuous').textContent='Pause Mix Ⅱ';$('mixTimeline').setAttribute('data-playback-state','playing');
- if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';continuousStatus('Single-file concert resumed.');
+ const d=continuousDJ;if(d.stopped||!d.paused)return;
+ // Keep the pause flag set until the browser confirms playback has resumed.
+ if(d.iosDirect){
+  const deck=d.decks[d.active]||d.decks[0];
+  if(!deck||!deck.audio||!deck.audio.src)throw Error('The active concert audio is not ready to resume.');
+  await deck.audio.play();
+ }else{
+  if(d.context&&d.context.state==='suspended')await d.context.resume();
+  await player.play();
+ }
+ d.paused=false;
+ $('pauseContinuous').textContent='Pause Mix Ⅱ';
+ $('mixTimeline').setAttribute('data-playback-state','playing');
+ if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
+ continuousStatus('Concert resumed from the paused position.');
 }
 function stopContinuousConcert(){
- const d=continuousDJ;d.stopped=true;d.paused=false;d.transitioning=false;player.pause();player.removeAttribute('src');player.load();
+ const d=continuousDJ;d.stopped=true;d.paused=false;d.transitioning=false;
+ // Stop both iOS decks as well as the combined player so no hidden deck keeps playing.
+ d.decks.forEach(deck=>{
+  if(deck&&deck.audio){deck.audio.pause();deck.audio.removeAttribute('src');deck.audio.load();}
+  if(deck&&deck.objectUrl){URL.revokeObjectURL(deck.objectUrl);deck.objectUrl=null;}
+  if(deck)deck.ready=false;
+ });
+ if(d.context&&d.context.state==='running')d.context.suspend().catch(()=>{});
+ player.pause();player.removeAttribute('src');player.load();
+ if(d.raf){cancelAnimationFrame(d.raf);d.raf=0;}
  if(d.combinedObjectUrl){URL.revokeObjectURL(d.combinedObjectUrl);d.combinedObjectUrl=null;}d.singleBlob=false;
  $('pauseContinuous').classList.add('hidden');$('pauseContinuous').textContent='Pause Mix Ⅱ';$('stopContinuous').classList.add('hidden');$('player').hidden=false;
  $('previous').hidden=false;$('next').hidden=false;$('mixTimeline').hidden=false;$('mixTimeline').setAttribute('data-playback-state','stopped');
