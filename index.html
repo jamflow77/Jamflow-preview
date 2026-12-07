@@ -823,30 +823,40 @@ async function probeTrack(track){
 
 
 async function autoCheckRecordingPool(limit=24){
- // Migrate older discovered metadata by downloading and certifying a small
- // batch. Unverified entries never enter the DJ pool.
+ // Certify older metadata in a small download batch, then audit every saved
+ // local file that has not passed a recent check. Work in small batches so
+ // an iPhone is not asked to decode the entire library at once.
  const pendingDownloads=tracks.filter(t=>!t.localAudioId&&!t.djExcluded&&!t.playbackFailed&&
   !isKnownFailure(t)&&t.url&&t.filename&&canInAppStream(t)).slice(0,limit);
  if(pendingDownloads.length)await autoSaveDiscoveredAudio(pendingDownloads);
  const candidates=tracks.filter(t=>!t.djExcluded&&t.localAudioId&&
   (!t.playbackCertified||!t.playbackCheckedAt||
-   Date.now()-Date.parse(t.playbackCheckedAt||0)>=7*24*60*60*1000)
- ).slice(0,limit);
+   !Number.isFinite(Date.parse(t.playbackCheckedAt))||
+   Date.now()-Date.parse(t.playbackCheckedAt)>=7*24*60*60*1000)
+ );
  if(!candidates.length){updatePool();renderDiscoveryLibrary();return}
- let cursor=0,passed=0,failed=0;
- const workers=Array.from({length:2},async()=>{
-  while(cursor<candidates.length){
-   const track=candidates[cursor++];
-   try{
-    await probeTrack(track);track.playbackVerified=true;track.playbackCertified=true;
-    track.playbackCheckedAt=new Date().toISOString();clearFailure(track);passed++;
-   }catch(error){await markTrackUnplayable(track,error&&error.message||'Automatic audio check failed');failed++}
-   saveCache();
-  }
- });
- await Promise.all(workers);
- updatePool();renderDiscoveryLibrary();
- status('Recording certification complete: '+passed+' passed; '+failed+' rejected.');
+ let passed=0,failed=0,checked=0;
+ for(let start=0;start<candidates.length;start+=limit){
+  const batch=candidates.slice(start,start+limit);
+  let cursor=0;
+  const workers=Array.from({length:2},async()=>{
+   while(cursor<batch.length){
+    const track=batch[cursor++];
+    if(!tracks.some(t=>recordingKey(t)===recordingKey(track)))continue;
+    try{
+     await probeTrack(track);track.playbackVerified=true;track.playbackCertified=true;
+     track.playbackCheckedAt=new Date().toISOString();clearFailure(track);passed++;
+    }catch(error){
+     await markTrackUnplayable(track,error&&error.message||'Automatic audio check failed');failed++;
+    }
+    checked++;saveCache();
+   }
+  });
+  await Promise.all(workers);
+  updatePool();renderDiscoveryLibrary();
+  status('Checking saved recordings: '+checked+' of '+candidates.length+' reviewed; '+failed+' failed files removed.');
+ }
+ status('Library check complete: '+passed+' playable files passed; '+failed+' failed files removed.');
 }
 
 async function validateConcertTracks(selected,pool){
