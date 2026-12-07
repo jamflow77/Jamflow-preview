@@ -373,7 +373,7 @@ function artistsSelected(){
 }
 
 function showCount(){
- return new Set(tracks.map(t=>t.identifier).filter(Boolean)).size;
+ return new Set(tracks.filter(t=>t.localAudioId&&t.playbackCertified===true).map(t=>t.identifier).filter(Boolean)).size;
 }
 
 function recordingHealth(t){
@@ -384,7 +384,7 @@ function recordingHealth(t){
 }
 
 function updatePool(){
- const localCount=tracks.filter(t=>t.localAudioId).length;
+ const localCount=tracks.filter(t=>t.localAudioId&&t.playbackCertified===true).length;
  $('poolStatus').textContent=showCount()+' concerts in your DJ’s recording library · '+localCount+' audio files saved on this device.';
 }
 function renderDiscoveryLibrary(){
@@ -823,11 +823,16 @@ async function probeTrack(track){
 
 
 async function autoCheckRecordingPool(limit=24){
+ // Migrate older discovered metadata by downloading and certifying a small
+ // batch. Unverified entries never enter the DJ pool.
+ const pendingDownloads=tracks.filter(t=>!t.localAudioId&&!t.djExcluded&&!t.playbackFailed&&
+  !isKnownFailure(t)&&t.url&&t.filename&&canInAppStream(t)).slice(0,limit);
+ if(pendingDownloads.length)await autoSaveDiscoveredAudio(pendingDownloads);
  const candidates=tracks.filter(t=>!t.djExcluded&&t.localAudioId&&
   (!t.playbackCertified||!t.playbackCheckedAt||
    Date.now()-Date.parse(t.playbackCheckedAt||0)>=7*24*60*60*1000)
  ).slice(0,limit);
- if(!candidates.length)return;
+ if(!candidates.length){updatePool();renderDiscoveryLibrary();return}
  let cursor=0,passed=0,failed=0;
  const workers=Array.from({length:2},async()=>{
   while(cursor<candidates.length){
@@ -843,7 +848,6 @@ async function autoCheckRecordingPool(limit=24){
  updatePool();renderDiscoveryLibrary();
  status('Recording certification complete: '+passed+' passed; '+failed+' rejected.');
 }
-
 
 async function validateConcertTracks(selected,pool){
  const checked=[],used=new Set(),failures=[];let replacements=0;
