@@ -1473,6 +1473,20 @@ $('play').onclick=async()=>{
 };
 $('next').onclick=nextTrack;
 $('previous').onclick=()=>{if(position>0)playPosition(position-1)};
+$('pauseContinuous').onclick=async()=>{
+ const d=continuousDJ;
+ if(d.stopped&&d.singleBlob)return;
+ try{
+  if(d.paused)await resumeContinuousConcert();
+  else pauseContinuousConcert();
+ }catch(error){
+  continuousStatus('Playback control error: '+(error&&error.message||error));
+ }
+};
+$('stopContinuous').onclick=()=>{
+ stopContinuousConcert();
+ $('playStatus').textContent='Concert stopped. Press Play Concert to start again.';
+};
 
 player.onended=()=>{if(continuousDJ.singleBlob){continuousDJ.stopped=true;continuousDJ.paused=false;$('progress').style.width='100%';$('elapsedTime').textContent=formatMixTime(player.duration)+' elapsed';$('remainingTime').textContent='0:00 remaining';$('pauseContinuous').textContent='Play Again ▶';$('stopContinuous').classList.add('hidden');if('mediaSession' in navigator)navigator.mediaSession.playbackState='none';continuousStatus('Your one-file concert has finished.');}else nextTrack();};
 
