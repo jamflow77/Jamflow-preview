@@ -563,21 +563,21 @@ async function autoSaveDiscoveredAudio(items){
  if(!pending.length)return{saved:0,failed:0,skipped:0,cancelled:false};
  status('Downloading and certifying '+pending.length+' recordings before adding them to your library…');
  let saved=0,failed=0,skipped=0,firstFailure='',storageFull=false;
- const accepted=[];
+ const accepted=[],rejected=[];
  for(let i=0;i<pending.length;i++){
   const track=pending[i],size=Number(track.size)||0;
-  if(size>200*1024*1024){skipped++;rememberFailure(track,'File exceeds 200 MB limit');continue}
+  if(size>200*1024*1024){skipped++;rememberFailure(track,'File exceeds 200 MB limit');rejected.push(track);continue}
   status('Testing recording '+(i+1)+' of '+pending.length+': '+track.title);
   $('poolStatus').textContent='Certifying audio '+(i+1)+' of '+pending.length+'. Keep JamFlow open.';
   try{
    await downloadAndCertifyTrack(track);accepted.push(track);saved++;
   }catch(error){
-   failed++;rememberFailure(track,error&&error.message||'Audio validation failed');
+   failed++;rememberFailure(track,error&&error.message||'Audio validation failed');rejected.push(track);
    if(!firstFailure)firstFailure=String(error&&error.message||error);
    if(/quota|storage|space/i.test(firstFailure)){storageFull=true;break}
   }
  }
- tracks=tracks.filter(t=>!pending.some(p=>recordingKey(p)===recordingKey(t)));
+ tracks=tracks.filter(t=>!rejected.some(p=>recordingKey(p)===recordingKey(t)));
  for(const track of accepted){
   if(!tracks.some(t=>recordingKey(t)===recordingKey(track)))tracks.push(track);
  }
@@ -1084,7 +1084,7 @@ $('localAudioPicker').addEventListener('change',async event=>{
    const candidates=tracks.filter(t=>t.identifier===pendingLocalImportConcert);
    for(const file of audioFiles){
     const matches=candidates.filter(t=>String(t.filename||'').split('/').pop().toLowerCase()===String(file.name||'').split('/').pop().toLowerCase());
-    if(matches.length===1){await storeImportedAudio(matches[0],file);imported++;}
+    if(matches.length===1){await validateAudioBlob(file,matches[0]);await storeImportedAudio(matches[0],file);matches[0].playbackVerified=true;matches[0].playbackCertified=true;matches[0].playbackCheckedAt=new Date().toISOString();imported++;}
    }
    if(!imported)throw Error('No filenames matched this concert. Use Import this track beside an individual song instead.');
   }
