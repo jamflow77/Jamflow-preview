@@ -1242,10 +1242,25 @@ async function advanceIOSDirectTrack(){
 function continuousStatus(message){const el=$('continuousStatus');if(el)el.textContent=message}
 function formatMixTime(seconds){seconds=Math.max(0,Math.floor(Number(seconds)||0));const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),sec=seconds%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`:`${m}:${String(sec).padStart(2,'0')}`;}
 function updateMixTimeline(){
- const d=continuousDJ;if(!d.singleBlob||!d.queue.length)return;
- const duration=Number.isFinite(player.duration)&&player.duration>0?player.duration:d.totalDuration;
+ const d=continuousDJ;if((!d.singleBlob&&!d.iosDirect)||!d.queue.length)return;
+ let elapsed=0,duration=d.totalDuration;
+ if(d.iosDirect){
+  const deck=d.decks[d.active]||d.decks[0];
+  const audio=deck&&deck.audio;
+  const trackDuration=audio&&Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:0;
+  elapsed=d.elapsedBefore+(audio?Math.max(0,Number(audio.currentTime)||0):0);
+  // Replace the current track's estimated length with its decoded duration
+  // once iOS has loaded metadata, keeping the remaining-time display useful.
+  if(trackDuration>0){
+   const estimatedCurrent=Number(d.queue[d.index]&&d.queue[d.index].seconds)||trackDuration;
+   duration=Math.max(elapsed,d.totalDuration-estimatedCurrent+trackDuration);
+  }
+ }else{
+  duration=Number.isFinite(player.duration)&&player.duration>0?player.duration:d.totalDuration;
+  elapsed=Number(player.currentTime)||0;
+ }
  if(duration>0)d.totalDuration=duration;
- const elapsed=Math.min(d.totalDuration,Number(player.currentTime)||0);
+ elapsed=Math.min(d.totalDuration,elapsed);
  const percent=d.totalDuration>0?Math.max(0,Math.min(100,elapsed/d.totalDuration*100)):0;
  $('progress').style.width=percent+'%';
  const bar=$('progress').parentElement;bar.setAttribute('aria-valuenow',String(Math.round(percent)));
@@ -1425,7 +1440,7 @@ function beginContinuousTransition(){
   if(d.queue.length>nextIndex)await preloadContinuousDeck(newDeck,nextIndex);
  });
 }
-function monitorContinuousConcert(){if(continuousDJ.singleBlob&&!continuousDJ.stopped)updateMixTimeline();}
+function monitorContinuousConcert(){if((continuousDJ.singleBlob||continuousDJ.iosDirect)&&!continuousDJ.stopped&&!continuousDJ.paused)updateMixTimeline();}
 function pauseContinuousConcert(){
  const d=continuousDJ;if(d.stopped||d.paused)return;
  d.paused=true;
