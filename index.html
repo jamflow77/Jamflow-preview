@@ -254,6 +254,79 @@ function openOriginalSource(t){
 
 
 const CACHE_KEY='jamflow_recordings_v2';
+const FAILURE_KEY='jamflow_failed_recordings_v1';
+function loadFailures(){
+ try{return JSON.parse(localStorage.getItem(FAILURE_KEY)||'{}')}catch(e){return{}}
+}
+let failedRecordings=loadFailures();
+function saveFailures(){
+ try{localStorage.setItem(FAILURE_KEY,JSON.stringify(failedRecordings))}catch(e){}
+}
+function isKnownFailure(track){return !!failedRecordings[recordingKey(track)]}
+function rememberFailure(track,reason){
+ failedRecordings[recordingKey(track)]={reason:String(reason||'Audio validation failed').slice(0,240),at:new Date().toISOString()};
+ saveFailures();
+}
+function clearFailure(track){
+ delete failedRecordings[recordingKey(track)];
+ saveFailures();
+}
+async function validateAudioBlob(blob,track){
+ if(!(blob instanceof Blob)||!blob.size)throw Error('Downloaded file is empty.');
+ if(blob.size>200*1024*1024)throw Error('Audio file exceeds JamFlow’s 200 MB per-track limit.');
+ if(track.size&&Number(track.size)>0&&blob.size!==Number(track.size)){
+  throw Error('Download is incomplete: expected '+track.size+' bytes but received '+blob.size+'.');
+ }
+ const head=new Uint8Array(await blob.slice(0,4096).arrayBuffer());
+ const tail=new Uint8Array(await blob.slice(Math.max(0,blob.size-512),blob.size).arrayBuffer());
+ const startsId3=head.length>=3&&head[0]===0x49&&head[1]===0x44&&head[2]===0x33;
+ let hasMpegFrame=false;
+ for(let i=0;i<head.length-1;i++){
+  if(head[i]===0xff&&(head[i+1]&0xe0)===0xe0){hasMpegFrame=true;break;}
+ }
+ if(!startsId3&&!hasMpegFrame)throw Error('File does not contain a recognizable MP3 audio header.');
+ const tailText=new TextDecoder().decode(tail.slice(0,Math.min(100,tail.length))).trim().toLowerCase();
+ if(tailText.startsWith('<!doctype html')||tailText.startsWith('<html'))throw Error('The source returned an HTML error page instead of audio.');
+ const objectUrl=URL.createObjectURL(blob),audio=new Audio();
+ audio.preload='metadata';audio.muted=true;audio.playsInline=true;
+ try{
+  await new Promise((resolve,reject)=>{
+   let done=false;
+   const timer=setTimeout(()=>finish(Error('Audio metadata check timed out.')),15000);
+   const finish=err=>{if(done)return;done=true;clearTimeout(timer);audio.removeEventListener('loadedmetadata',loaded);audio.removeEventListener('error',bad);err?reject(err):resolve()};
+   const loaded=()=>Number.isFinite(audio.duration)&&audio.duration>0?finish():finish(Error('Audio duration is invalid.'));
+   const bad=()=>finish(Error('The browser cannot decode this audio file.'));
+   audio.addEventListener('loadedmetadata',loaded,{once:true});
+   audio.addEventListener('error',bad,{once:true});
+   audio.src=objectUrl;audio.load();
+  });
+  // Muted playback is generally permitted without a second user gesture. This
+  // checks that the browser can actually start decoding, not just read tags.
+  await audio.play();
+  await new Promise(resolve=>setTimeout(resolve,350));
+  if(audio.error)throw Error('Browser audio decoder reported an error.');
+  if(audio.currentTime<=0)throw Error('Audio decoder did not advance playback.');
+  return{duration:audio.duration,bytes:blob.size};
+ }finally{
+  audio.pause();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(objectUrl);
+ }
+}
+async function downloadAndCertifyTrack(track){
+ if(isKnownFailure(track))throw Error('Previously rejected source: '+failedRecordings[recordingKey(track)].reason);
+ if(!canInAppStream(track))throw Error('No supported in-app MP3 download source.');
+ const response=await fetch(track.url,{mode:'cors',credentials:'omit'});
+ if(!response.ok)throw Error('Download returned HTTP '+response.status+'.');
+ const blob=await response.blob();
+ const check=await validateAudioBlob(blob,track);
+ await storeImportedAudio(track,blob);
+ track.playbackVerified=true;track.playbackCertified=true;
+ track.playbackCheckedAt=new Date().toISOString();
+ track.verifiedBytes=check.bytes;
+ if(check.duration>0)track.verifiedDuration=check.duration;
+ track.playbackFailed=false;track.playbackFailureReason='';
+ clearFailure(track);
+ return blob;
+}
 const PAGE_KEY='jamflow_search_pages_v2';
 
 let tracks=loadCache();
@@ -305,10 +378,11 @@ function showCount(){
 
 function recordingHealth(t){
  if(t.djExcluded)return 'Excluded from DJ';
- if(t.playbackFailed)return 'Failed';
- if(t.playbackVerified)return 'Playable';
- return 'Needs testing';
+ if(t.playbackFailed)return 'Rejected';
+ if(t.playbackCertified&&t.localAudioId)return 'Certified playable';
+ return 'Not certified';
 }
+
 function updatePool(){
  const localCount=tracks.filter(t=>t.localAudioId).length;
  $('poolStatus').textContent=showCount()+' concerts in your DJ’s recording library · '+localCount+' audio files saved on this device.';
@@ -317,7 +391,7 @@ function renderDiscoveryLibrary(){
  const host=$('discoveryResults');if(!host)return;host.replaceChildren();
  const toggle=$('toggleRecordingPool');
  const groups=new Map();
- tracks.filter(t=>t.identifier&&t.filename&&t.url).forEach(t=>{if(!groups.has(t.identifier))groups.set(t.identifier,[]);groups.get(t.identifier).push(t)});
+ tracks.filter(t=>t.identifier&&t.filename&&t.url&&t.localAudioId&&t.playbackCertified===true).forEach(t=>{if(!groups.has(t.identifier))groups.set(t.identifier,[]);groups.get(t.identifier).push(t)});
  if(toggle){
   host.classList.add('hidden');
   toggle.textContent='View recording pool ('+groups.size+' concerts)';
@@ -485,40 +559,37 @@ async function inspectShow(item,artist){
 }
 
 async function autoSaveDiscoveredAudio(items){
- const pending=items.filter(t=>t.url&&t.filename&&!t.localAudioId);
+ const pending=items.filter(t=>t.url&&t.filename&&!t.localAudioId&&!isKnownFailure(t));
  if(!pending.length)return{saved:0,failed:0,skipped:0,cancelled:false};
- const total=pending.reduce((sum,t)=>sum+(Number(t.size)||0),0);
- // The user has explicitly authorized automatic saving; do not interrupt discovery with an approval prompt.
- status('Automatically downloading '+pending.length+' newly discovered audio files ('+formatBytes(total)+')…');
+ status('Downloading and certifying '+pending.length+' recordings before adding them to your library…');
  let saved=0,failed=0,skipped=0,firstFailure='',storageFull=false;
+ const accepted=[];
  for(let i=0;i<pending.length;i++){
   const track=pending[i],size=Number(track.size)||0;
-  if(size>200*1024*1024){skipped++;continue;}
-  status('Automatically saving discovered audio '+(i+1)+' of '+pending.length+': '+track.title);
-  $('poolStatus').textContent='Automatically saving audio: '+(i+1)+' of '+pending.length+'. Keep JamFlow open.';
+  if(size>200*1024*1024){skipped++;rememberFailure(track,'File exceeds 200 MB limit');continue}
+  status('Testing recording '+(i+1)+' of '+pending.length+': '+track.title);
+  $('poolStatus').textContent='Certifying audio '+(i+1)+' of '+pending.length+'. Keep JamFlow open.';
   try{
-   const response=await fetch(track.url,{mode:'cors',credentials:'omit'});
-   if(!response.ok)throw Error('Download returned HTTP '+response.status);
-   const blob=await response.blob();
-   if(!blob.size)throw Error('The source returned an empty file.');
-   await storeImportedAudio(track,blob);
-   saved++;
+   await downloadAndCertifyTrack(track);accepted.push(track);saved++;
   }catch(error){
-   failed++;
+   failed++;rememberFailure(track,error&&error.message||'Audio validation failed');
    if(!firstFailure)firstFailure=String(error&&error.message||error);
-   if(/quota|storage|space/i.test(firstFailure)){storageFull=true;break;}
+   if(/quota|storage|space/i.test(firstFailure)){storageFull=true;break}
   }
  }
+ tracks=tracks.filter(t=>!pending.some(p=>recordingKey(p)===recordingKey(t)));
+ for(const track of accepted){
+  if(!tracks.some(t=>recordingKey(t)===recordingKey(track)))tracks.push(track);
+ }
+ saveCache();
  return{saved,failed,skipped,cancelled:false,firstFailure,storageFull};
 }
+
 
 async function discoverMore(){
  const names=artistsSelected();
  if(!names.length)throw Error('Enter at least one artist name.');
-
- let found=[];
- let errors=[];
-
+ let found=[],errors=[];
  for(const artist of names){
   if(normalizeArtist(artist)==='phish'){
    errors.push('Phish concerts are browsed directly on Phish.in for now; JamFlow will not import or internally play those recordings until permissions are confirmed.');
@@ -526,70 +597,30 @@ async function discoverMore(){
   }
   const page=Number(pages[artist]||1);
   status('Searching verified recordings for '+artist+'…');
-
   try{
    const results=await searchArtist(artist,page);
-
-   if(!results.length){
-    errors.push('No further Live Music Archive results for '+artist+'.');
-    continue;
-   }
-
+   if(!results.length){errors.push('No further Live Music Archive results for '+artist+'.');continue}
    pages[artist]=page+1;
-
    const known=new Set(tracks.filter(t=>t.artist===artist).map(t=>t.identifier));
-
-   const shows=[
-    ...new Map(
-     results.filter(x=>
-      x.identifier&&creatorMatches(x.creator,artist)&&!known.has(x.identifier)
-     ).map(x=>[x.identifier,x])
-    ).values()
-   ].slice(0,16);
-
+   const shows=[...new Map(results.filter(x=>x.identifier&&creatorMatches(x.creator,artist)&&!known.has(x.identifier)).map(x=>[x.identifier,x])).values()].slice(0,16);
    for(let i=0;i<shows.length;i+=4){
-    status('Checking '+artist+' concerts…');
-
-    const batch=await Promise.allSettled(
-     shows.slice(i,i+4).map(s=>inspectShow(s,artist))
-    );
-
-    for(const r of batch){
-     if(r.status==='fulfilled')found.push(...r.value);
-     else errors.push('Some recordings could not be verified for '+artist+'.');
+    status('Inspecting '+artist+' concert files…');
+    const batch=await Promise.allSettled(shows.slice(i,i+4).map(x=>inspectShow(x,artist)));
+    for(const result of batch){
+     if(result.status==='fulfilled')found.push(...result.value);
+     else errors.push('Some concert metadata could not be inspected for '+artist+'.');
     }
    }
-  }catch(e){errors.push(artist+': '+e.message)}
+  }catch(error){errors.push(artist+': '+error.message)}
  }
-
- const old=tracks;
- const have=new Set(tracks.map(recordingKey));
- let added=0;
-
- for(const t of found){
-  const k=recordingKey(t);
-  if(!have.has(k)){
-   tracks.push(t);
-   have.add(k);
-   added++;
-  }
- }
-
+ const unique=[...new Map(found.filter(t=>!tracks.some(x=>recordingKey(x)===recordingKey(t))&&!isKnownFailure(t)).map(t=>[recordingKey(t),t])).values()];
  savePages();
- const saved=saveCache();
- if(!saved)tracks=old;
-
- let audio={saved:0,failed:0,skipped:0,cancelled:false};
- if(saved&&added){
-  audio=await autoSaveDiscoveredAudio(found.filter(t=>tracks.some(x=>recordingKey(x)===recordingKey(t))));
-  saveCache();
- }
- updatePool();
- renderDiscoveryLibrary();
- if(saved&&added)autoCheckRecordingPool(Math.min(48,added)).catch(()=>{});
+ const audio=await autoSaveDiscoveredAudio(unique);
+ updatePool();renderDiscoveryLibrary();
  if(queue.length)renderConcert();
- return{added:saved?added:0,errors,saved,audio};
+ return{added:audio.saved,errors,audio};
 }
+
 
 function shuffle(a){
  const r=[...a];
@@ -755,76 +786,65 @@ function renderConcert(){
  $('concert').classList.remove('hidden');
 }
 
-function markTrackUnplayable(track,reason){
+async function markTrackUnplayable(track,reason){
  if(!track)return;
- track.playbackFailed=true;track.playbackVerified=false;
+ track.playbackFailed=true;track.playbackVerified=false;track.playbackCertified=false;
  track.playbackFailureReason=String(reason||'Playback failed').slice(0,240);
  track.playbackFailedAt=new Date().toISOString();
+ rememberFailure(track,track.playbackFailureReason);
+ if(track.localAudioId){try{await deleteLocalAudio(track.localAudioId)}catch(e){}}
+ tracks=tracks.filter(t=>recordingKey(t)!==recordingKey(track));
  saveCache();updatePool();renderDiscoveryLibrary();
 }
+
 function markTrackPlayable(track){
  if(!track)return;
  track.playbackFailed=false;track.playbackFailureReason='';
- track.playbackVerified=true;track.playbackCheckedAt=new Date().toISOString();
- saveCache();updatePool();renderDiscoveryLibrary();
+ track.playbackVerified=true;track.playbackCertified=!!track.localAudioId;
+ track.playbackCheckedAt=new Date().toISOString();
+ clearFailure(track);saveCache();updatePool();renderDiscoveryLibrary();
 }
+
 function currentPool(){
  const names=artistsSelected();
- // Exclude failed and manually excluded recordings from future DJ selections.
- return tracks.filter(t=>names.includes(t.artist)&&!t.playbackFailed&&!t.djExcluded);
+ // Only locally stored, fully downloaded and browser-playback-certified files
+ // can enter the DJ's selection pool.
+ return tracks.filter(t=>names.includes(t.artist)&&!t.playbackFailed&&!t.djExcluded&&
+  t.localAudioId&&t.playbackCertified===true&&!isKnownFailure(t));
 }
 
 async function probeTrack(track){
- let source='',revoke='';
- if(track.localAudioId){
-  const saved=await getLocalAudio(track.localAudioId);
-  if(!saved||!saved.blob)throw Error('Saved audio is missing from this device');
-  revoke=URL.createObjectURL(saved.blob);source=revoke;
- }else{
-  if(!canInAppStream(track))throw Error('No supported in-app audio URL');
-  source=track.url;
- }
- const audio=new Audio();
- audio.preload='metadata';
- audio.playsInline=true;
- return new Promise((resolve,reject)=>{
-  let settled=false;
-  const finish=(error)=>{
-   if(settled)return;settled=true;clearTimeout(timer);
-   audio.pause();audio.removeAttribute('src');audio.load();
-   if(revoke)URL.revokeObjectURL(revoke);
-   if(error)reject(error);else resolve(true);
-  };
-  const timer=setTimeout(()=>finish(Error('Audio source did not respond in time')),10000);
-  audio.addEventListener('loadedmetadata',()=>{
-   if(Number.isFinite(audio.duration)&&audio.duration>0)finish();
-   else finish(Error('Audio duration could not be read'));
-  },{once:true});
-  audio.addEventListener('error',()=>finish(Error('Browser could not read this audio file')),{once:true});
-  audio.src=source;
-  audio.load();
- });
+ if(!track||!track.localAudioId)throw Error('Recording has not been saved locally.');
+ const saved=await getLocalAudio(track.localAudioId);
+ if(!saved||!saved.blob)throw Error('Saved audio is missing from this device.');
+ await validateAudioBlob(saved.blob,track);
+ return true;
 }
+
+
 async function autoCheckRecordingPool(limit=24){
- // Quiet background maintenance: no user approval or button presses required.
- const now=Date.now(),retryAfter=24*60*60*1000;
- const candidates=tracks.filter(t=>!t.djExcluded&&(t.localAudioId||canInAppStream(t))&&
-  (!t.playbackCheckedAt&&!t.playbackFailed ||
-   t.playbackFailed&&now-Date.parse(t.playbackFailedAt||0)>=retryAfter ||
-   t.playbackVerified&&now-Date.parse(t.playbackCheckedAt||0)>=7*24*60*60*1000)
+ const candidates=tracks.filter(t=>!t.djExcluded&&t.localAudioId&&
+  (!t.playbackCertified||!t.playbackCheckedAt||
+   Date.now()-Date.parse(t.playbackCheckedAt||0)>=7*24*60*60*1000)
  ).slice(0,limit);
  if(!candidates.length)return;
  let cursor=0,passed=0,failed=0;
- const workers=Array.from({length:3},async()=>{
+ const workers=Array.from({length:2},async()=>{
   while(cursor<candidates.length){
    const track=candidates[cursor++];
-   try{await probeTrack(track);markTrackPlayable(track);passed++;}
-   catch(error){markTrackUnplayable(track,error&&error.message||'Automatic audio check failed');failed++;}
+   try{
+    await probeTrack(track);track.playbackVerified=true;track.playbackCertified=true;
+    track.playbackCheckedAt=new Date().toISOString();clearFailure(track);passed++;
+   }catch(error){await markTrackUnplayable(track,error&&error.message||'Automatic audio check failed');failed++}
+   saveCache();
   }
  });
  await Promise.all(workers);
- status('Your DJ has finished preparing its recordings.');
+ updatePool();renderDiscoveryLibrary();
+ status('Recording certification complete: '+passed+' passed; '+failed+' rejected.');
 }
+
+
 async function validateConcertTracks(selected,pool){
  const checked=[],used=new Set(),failures=[];let replacements=0;
  const results=await Promise.all(selected.map(async track=>{
@@ -868,7 +888,7 @@ async function buildConcert(isRemix){
   let pool=currentPool();
 
   if(!pool.length&&!isRemix){
-   status('No saved recordings for these artists. Searching the Live Music Archive…');
+   status('No certified recordings for these artists. Searching and testing new audio…');
    const r=await discoverMore();
    pool=currentPool();
 
@@ -878,7 +898,7 @@ async function buildConcert(isRemix){
   }
 
   if(!pool.length){
-   throw Error('No discovered performances are available yet. Try Discover More Concerts.');
+   throw Error('No certified, locally saved performances are available yet. Discover more concerts and JamFlow will test them before saving.');
   }
 
   status('Your DJ is arranging '+pool.length+' discovered performances…');
@@ -976,7 +996,7 @@ function formatBytes(bytes){
 }
 async function downloadConcertAudio(identifier,button){
  if(activeConcertDownloads.has(identifier))return;
- const candidates=tracks.filter(t=>t.identifier===identifier&&t.url&&t.filename);
+ const candidates=tracks.filter(t=>t.identifier===identifier&&t.url&&t.filename&&!isKnownFailure(t));
  const pending=candidates.filter(t=>!t.localAudioId);
  if(!pending.length){status('All '+candidates.length+' MP3 tracks from this concert are already saved in JamFlow.');return;}
  const estimated=pending.reduce((sum,t)=>sum+(Number(t.size)||0),0);
@@ -994,8 +1014,9 @@ async function downloadConcertAudio(identifier,button){
     const response=await fetch(track.url,{mode:'cors',credentials:'omit'});
     if(!response.ok)throw Error('Download returned HTTP '+response.status);
     const blob=await response.blob();
-    if(!blob.size)throw Error('The source returned an empty file.');
+    await validateAudioBlob(blob,track);
     await storeImportedAudio(track,blob);
+    track.playbackVerified=true;track.playbackCertified=true;track.playbackCheckedAt=new Date().toISOString();
     saved++;
    }catch(error){
     failed++;
@@ -1051,7 +1072,9 @@ $('localAudioPicker').addEventListener('change',async event=>{
   if(!audioFiles.length)throw Error('Choose an audio file such as an MP3 from the Files app.');
   let imported=0;
   if(pendingLocalImportTrack){
+   await validateAudioBlob(audioFiles[0],pendingLocalImportTrack);
    await storeImportedAudio(pendingLocalImportTrack,audioFiles[0]);
+   pendingLocalImportTrack.playbackVerified=true;pendingLocalImportTrack.playbackCertified=true;pendingLocalImportTrack.playbackCheckedAt=new Date().toISOString();
    imported=1;
   }else if(pendingLocalImportConcert){
    const candidates=tracks.filter(t=>t.identifier===pendingLocalImportConcert);
@@ -1148,6 +1171,7 @@ async function playPosition(i){
    await startTrackAnalysis(t);
    const saved=await getLocalAudio(t.localAudioId);
    if(!saved||!saved.blob)throw Error('Local audio file is missing from this browser.');
+   await validateAudioBlob(saved.blob,t);
    player.pause();player.removeAttribute('src');player.load();
    if(activeLocalObjectUrl)URL.revokeObjectURL(activeLocalObjectUrl);
    activeLocalObjectUrl=URL.createObjectURL(saved.blob);player.src=activeLocalObjectUrl;
@@ -1408,7 +1432,7 @@ $('discoverMore').onclick=async()=>{
  try{
   const r=await discoverMore();
   const a=r.audio||{};
-  status('Discovery finished. Added '+r.added+' recording entries; automatically saved '+(a.saved||0)+' audio files.'+
+  status('Discovery finished. Certified and saved '+(a.saved||0)+' playable audio files; rejected '+(a.failed||0)+' and skipped '+(a.skipped||0)+'.'+
    (a.failed?' '+a.failed+' downloads failed.':'')+
    (a.skipped?' '+a.skipped+' files over 200 MB were skipped.':'')+
    (a.firstFailure?' First error: '+a.firstFailure:'')+' '+
