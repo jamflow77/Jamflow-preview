@@ -681,6 +681,22 @@ function canonical(s){
 
 function chooseTracks(pool,settings){
  let c=shuffle(pool);
+ // Preserve the source recording's original track order. When a selected song
+ // is followed by another track from the same concert, keep that progression
+ // together before the DJ considers an unrelated performance.
+ const sourceSuccessor=new Map();
+ const shows=new Map();
+ pool.forEach(track=>{
+  if(!track.identifier)return;
+  if(!shows.has(track.identifier))shows.set(track.identifier,[]);
+  shows.get(track.identifier).push(track);
+ });
+ shows.forEach(showTracks=>{
+  showTracks.sort((a,b)=>String(a.filename||'').localeCompare(String(b.filename||''),undefined,{numeric:true,sensitivity:'base'}));
+  for(let i=0;i<showTracks.length-1;i++){
+   sourceSuccessor.set(recordingKey(showTracks[i]),showTracks[i+1]);
+  }
+ });
 
  if(settings.jam==='short'){
   const x=c.filter(t=>t.seconds>0&&t.seconds<600);
@@ -710,11 +726,17 @@ function chooseTracks(pool,settings){
   const desired=phaseEnergy(chosen.length,Math.max(4,Math.ceil(target/480)),settings.energy);
   let best=null,bestScore=-Infinity;
 
-  for(const t of c){
+  const prev=chosen[chosen.length-1];
+  const continuation=prev&&sourceSuccessor.get(recordingKey(prev));
+  if(continuation&&!used.has(recordingKey(continuation))){
+   // Musical continuity takes precedence over mood, energy, and variety.
+   best=continuation;
+   bestScore=Infinity;
+  }
+  if(!best)for(const t of c){
    const k=recordingKey(t);
    if(used.has(k))continue;
 
-   const prev=chosen[chosen.length-1];
    const sameShow=prev&&prev.identifier===t.identifier;
    let score=10-Math.abs((Number(t.energy)||5)-desired)*2;
 
