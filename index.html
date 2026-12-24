@@ -82,7 +82,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
 <select id="artists">
 <option value="Grateful Dead" selected>Grateful Dead</option>
 <option value="Phish">Phish</option>
+<option value="String Cheese Incident">String Cheese Incident</option>
+<option value="Widespread Panic">Widespread Panic</option>
 <option value="Grateful Dead,Phish">Grateful Dead + Phish</option>
+<option value="Grateful Dead,Phish,String Cheese Incident,Widespread Panic">All four bands</option>
 </select>
 </div>
 
@@ -482,10 +485,16 @@ function normalizeArtist(s){
  return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 }
 
+function creatorAliases(artist){
+ const key=normalizeArtist(artist);
+ if(key==='stringcheeseincident')return ['String Cheese Incident','The String Cheese Incident'];
+ return [artist];
+}
+
 function creatorMatches(creator,artist){
  const values=Array.isArray(creator)?creator:[creator];
- const wanted=normalizeArtist(artist);
- return values.some(v=>normalizeArtist(v)===wanted);
+ const wanted=creatorAliases(artist).map(normalizeArtist);
+ return values.some(v=>wanted.includes(normalizeArtist(v)));
 }
 
 function isCoreArtist(artist){
@@ -496,8 +505,9 @@ async function searchArtist(artist,page){
  const p=new URLSearchParams();
  const a=escapeQuery(artist);
 
- // Search creator only. Do not accept a match based only on a show title.
- p.set('q','collection:etree AND mediatype:etree AND creator:"'+a+'"');
+ // Search verified creator names only. Do not accept a match based only on a show title.
+ const creatorQuery=creatorAliases(artist).map(name=>'creator:"'+escapeQuery(name)+'"').join(' OR ');
+ p.set('q','collection:etree AND mediatype:etree AND ('+creatorQuery+')');
 
  ['identifier','title','date','year','venue','downloads','creator']
  .forEach(f=>p.append('fl[]',f));
