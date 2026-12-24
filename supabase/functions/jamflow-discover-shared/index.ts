@@ -78,7 +78,8 @@ async function searchPage(artist: string, page: number) {
   const p = new URLSearchParams();
   const creatorTerms = (CREATOR_ALIASES[artist] ?? [artist]).map((name) => 'creator:"' + name + '"');
   const creatorClause = creatorTerms.length > 1 ? '(' + creatorTerms.join(" OR ") + ')' : creatorTerms[0];
-  let query = "collection:etree AND mediatype:etree AND " + creatorClause;
+  const collectionClause = artist === "Phish" ? "(collection:etree OR collection:taperssection)" : "collection:etree";
+  let query = collectionClause + " AND mediatype:etree AND " + creatorClause;
   if (artist === "Phish") {
     query += ' AND NOT creator:"Jazz Is Phish" AND NOT creator:"Dead Phish Orchestra" AND NOT creator:"Big Eyed Phish" AND NOT creator:"Phish Tribute"';
   }
