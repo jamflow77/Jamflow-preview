@@ -350,13 +350,79 @@ function loadPages(){
  catch(e){return{}}
 }
 
+let cacheWriteChain=Promise.resolve();
 function saveCache(){
- try{
-  localStorage.setItem(CACHE_KEY,JSON.stringify(tracks));
-  return true;
- }catch(e){
-  status('Storage is full. Existing recordings were not overwritten. Export a backup.');
+ // Recording metadata belongs in IndexedDB alongside the audio library.
+ // Queue snapshots so rapid DJ/library updates cannot overwrite newer data.
+ let snapshot;
+ try{snapshot=JSON.parse(JSON.stringify(tracks));}
+ catch(error){status('Could not prepare the recording library for saving: '+error.message);return false;}
+ cacheWriteChain=cacheWriteChain.catch(()=>{}).then(()=>new Promise(async(resolve,reject)=>{
+  let db;
+  try{
+   db=await openLocalAudioDB();
+   const tx=db.transaction('metadata','readwrite');
+   tx.objectStore('metadata').put({id:'recordings',tracks:snapshot,savedAt:new Date().toISOString()});
+   tx.oncomplete=()=>{db.close();resolve(true)};
+   tx.onerror=()=>{const error=tx.error||Error('Could not save recording metadata.');db.close();reject(error)};
+   tx.onabort=()=>{const error=tx.error||Error('Recording metadata save was cancelled.');db.close();reject(error)};
+  }catch(error){if(db)db.close();reject(error)}
+ })).catch(error=>{
+  status('JamFlow could not save its recording list: '+(error&&error.message||error)+'. Your existing audio files were not deleted.');
   return false;
+ });
+ return true;
+}
+async function readMetadataCache(){
+ const db=await openLocalAudioDB();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('metadata','readonly');
+  const request=tx.objectStore('metadata').get('recordings');
+  let value=null;
+  request.onsuccess=()=>{value=request.result||null};
+  request.onerror=()=>{db.close();reject(request.error||Error('Could not read the recording library.'))};
+  tx.oncomplete=()=>{db.close();resolve(value)};
+  tx.onerror=()=>{db.close();reject(tx.error||Error('Could not read the recording library.'))};
+ });
+}
+async function initializeRecordingLibrary(){
+ try{
+  const saved=await readMetadataCache();
+  if(saved&&Array.isArray(saved.tracks)){
+   tracks=saved.tracks;
+  }else{
+   // One-time, non-destructive migration from the old localStorage cache.
+   const legacy=loadCache();
+   if(legacy.length){
+    const db=await openLocalAudioDB();
+    await new Promise((resolve,reject)=>{
+     const tx=db.transaction('metadata','readwrite');
+     tx.objectStore('metadata').put({id:'recordings',tracks:legacy,savedAt:new Date().toISOString(),migratedFrom:'localStorage'});
+     tx.oncomplete=resolve;
+     tx.onerror=()=>reject(tx.error||Error('Could not migrate the old recording list.'));
+     tx.onabort=()=>reject(tx.error||Error('Recording-list migration was cancelled.'));
+    });
+    db.close();
+    tracks=legacy;
+    // Remove the old copy only after IndexedDB confirms the migration.
+    localStorage.removeItem(CACHE_KEY);
+   }else{
+    tracks=[];
+   }
+  }
+  updatePool();
+  renderDiscoveryLibrary();
+  if(tracks.length){
+   status('Welcome back. The DJ is checking your recording pool automatically…');
+   autoCheckRecordingPool(24).catch(error=>status('Library check paused: '+(error&&error.message||error)));
+  }else{
+   status('Recording library ready.');
+  }
+ }catch(error){
+  // Preserve legacy localStorage data and audio. Never clear site data on failure.
+  updatePool();
+  renderDiscoveryLibrary();
+  status('JamFlow could not open its recording database: '+(error&&error.message||error)+'. Your old recording list has been left untouched.');
  }
 }
 
@@ -1004,10 +1070,15 @@ async function buildConcert(isRemix){
 
 function openLocalAudioDB(){
  return new Promise((resolve,reject)=>{
-  const request=indexedDB.open('jamflow_local_audio_v1',1);
-  request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('audio'))request.result.createObjectStore('audio',{keyPath:'id'})};
+  const request=indexedDB.open('jamflow_local_audio_v1',2);
+  request.onupgradeneeded=()=>{
+   const db=request.result;
+   if(!db.objectStoreNames.contains('audio'))db.createObjectStore('audio',{keyPath:'id'});
+   if(!db.objectStoreNames.contains('metadata'))db.createObjectStore('metadata',{keyPath:'id'});
+  };
   request.onsuccess=()=>resolve(request.result);
   request.onerror=()=>reject(request.error||Error('Browser storage is unavailable.'));
+  request.onblocked=()=>reject(Error('JamFlow storage upgrade is blocked by another open tab. Close other JamFlow tabs and reload.'));
  });
 }
 async function saveLocalAudio(item){
@@ -1659,12 +1730,7 @@ $('restoreFile').onchange=async e=>{
  }
 };
 
-updatePool();
-renderDiscoveryLibrary();
-if(tracks.length){
- status('Welcome back. The DJ is checking your recording pool automatically…');
- autoCheckRecordingPool(24).catch(()=>{});
-}
+initializeRecordingLibrary();
 </script>
 
 </body>
